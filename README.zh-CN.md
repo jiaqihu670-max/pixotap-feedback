@@ -1,0 +1,86 @@
+# <img src="web/pixotap.png" width="36" alt=""> PixoTap Feedback
+
+**让用户在应用里框出问题，把多个人的建议合成一份编程助手可以执行的任务。**
+
+[English](README.md) · [下载源码 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/archive/refs/heads/main.zip) · [查看任务文件示例](docs/example-brief.md) · [其他平台接口](docs/API.md)
+
+这是 PixoTap 生态中面向独立开发者的子项目。每个开发者运行自己的服务，反馈进入自己的 SQLite 数据库。收集、归并、审批和导出都无需注册账号或配置 AI 密钥。
+
+![在播放器上框选播放键并写下建议](docs/feedback.png)
+
+## 先试一次
+
+安装 Node.js 24 或更高版本，运行下面三行。项目没有需要另行安装的运行依赖。
+
+~~~sh
+git clone https://github.com/jiaqihu670-max/pixotap-feedback.git
+cd pixotap-feedback
+npm run demo
+~~~
+
+1. 打开[本机播放器](http://127.0.0.1:4177)，点击右下角的 PixoTap 图标，拖动框选播放按钮，写下「把播放按钮放大一点」。
+2. 点击「再框一处」，选中进度条，写下「提高进度条对比度」，一起发送。
+3. 进入「作者工作台」，查看原话、位置、版本和预期变化。播放按钮的方案会写明从 62 px 放大到 82 px。可以改写、取消勾选或搁置。
+4. 确认批准后，下载一份 Markdown 交给编程助手，或点「查看变化」返回播放器。演示支持播放键、收藏键、标题、封面、进度条的尺寸及进度条对比度预设。其他建议和手动改写的方案只生成文件。
+
+试用数据保存在 `.demo/`。演示用本地预设展示审批效果，不连接外部模型，也不会改动你的项目代码。
+
+## 接入自己的应用
+
+在仓库目录运行 `npm start`，打开[作者工作台](http://127.0.0.1:4178/#review)。正式服务和试用服务可以同时运行。
+
+### 网页、Electron 和 WebView
+
+本地 HTTP 页面只需在 `</body>` 前粘贴一行。
+
+~~~html
+<script defer src="http://127.0.0.1:4178/pixotap.js"></script>
+~~~
+
+想先接到另一款应用里，可以另开终端运行 `node examples/serve.mjs`，访问[独立示例网页](http://127.0.0.1:4190)。开发者面板的「接入指南」也能直接复制代码。
+
+**给其他用户使用前，先部署自己的 HTTPS 服务。** 将脚本地址换成真实域名。给常用控件加稳定标识，便于把不同分辨率的报告归到同一位置。
+
+~~~html
+<button data-pixotap="player.play">播放</button>
+<script defer src="https://feedback.example.org/pixotap.js"
+        data-page="/player" data-version="1.4.0" data-locale="zh-CN"></script>
+~~~
+
+使用 HTTP(S) 来源的 WebView 可直接复用。纯本地文件页和自定义协议请通过受信任的原生桥接层调用[提交接口](docs/API.md#send-a-report)。
+
+### macOS 和 iOS
+
+把 [PixoTapFeedback.swift](native/PixoTapFeedback.swift) 加入 macOS 14+ 或 iOS 17+ 工程。将 [pixotap.png](web/pixotap.png) 放入 Assets，命名为 `pixotap`。在整页根视图使用下面的修饰符。沙盒化的 Mac 应用需要允许发出网络连接。
+
+~~~swift
+PlayerView()
+    .pixoTapFeedback(baseURL: URL(string: "https://feedback.example.org")!,
+                     page: "/player", version: "1.4.0")
+~~~
+
+可给播放键加 `.pixoTapTarget("player.play")`。其他原生框架可以按[相同数据结构](docs/API.md)提交。
+
+## 开发者决定何时改动
+
+| 选择 | 处理方式 |
+| --- | --- |
+| 默认作者审批 | 用户发送后立即保存。后台按页面、控件和建议类型归并，展示预计改动。只有选中并确认的方案才会生成任务。 |
+| 开启全自动 | 只对开启后收到的新反馈生效。正式服务从每批首条开始等 60 秒，演示等 10 秒。识别到的相反建议保留给作者。关闭后，尚未打包的建议回到待审批。 |
+| 只用文件 | 每批保存在 `.data/briefs/`，也可从处理记录复制或下载。把整份文件交给自己的 Vibe Coding agent。 |
+| 连接运行器 | 由独立进程领取任务，调用你选定的编程助手。在临时 Git 副本中修改，另取干净副本测试。默认创建本地分支。显式选择 `fast-forward` 后可自动更新专用工作副本。 |
+
+**全自动改代码需要同时开启全自动、配置自己的编程助手和运行器。** 工作台上的开关只控制审批。没有运行器时，流程停在生成文件。历史上仅授权生成文件的批次不会在接入运行器后补发。系统不会推送 GitHub 或发布应用。
+
+本地归并使用中英文关键词，可能遗漏复杂语义、否定或跨页面冲突。每份文件都保留所选建议原文、定位、验收要求和回退说明，供编程助手核对。首次接入建议先使用默认审批。
+
+## 部署与自动执行
+
+- 每个项目单独运行一个实例，使用独立的持久化目录。默认监听本机回环地址，本机其他进程也可访问作者接口。请勿把默认端口直接映射到公网。
+- 正式环境在 HTTPS 反向代理后运行，设置 `PIXOTAP_URL`、`PIXOTAP_ORIGINS`、`PIXOTAP_DATA` 和随机的 `PIXOTAP_ADMIN_TOKEN`。[配置示例与接口说明](docs/API.md#hosting)列出了所有参数。
+- 如需改代码，在服务和独立运行器上分别注入同一个 `PIXOTAP_RUNNER_TOKEN`，与作者密钥分开。复制 [examples/runner.json](examples/runner.json) 为 `runner.local.json`，修改专用仓库路径、基础分支、允许的文件、编程助手和测试命令。运行 `node runner.mjs runner.local.json --once` 领取一批，去掉 `--once` 后持续轮询。详见[运行器说明](docs/RUNNER.md)。
+- 用户留言属于不可信输入。运行器和测试请放在隔离环境中，使用最小权限，远离生产凭证与部署权限。接入模型前先向用户说明反馈去向和保留周期。
+
+一次最多提交 8 处，默认不截屏、不读取输入框内容。页面标识、位置、版本、用户留言及控件定位会发给开发者。涉及个人信息的路径请显式使用通用的 `data-page`，不要将用户姓名或密钥放入标识。运行 `npm test` 可验证后台、审批及 Git 流程。
+
+[代码使用 MIT 许可](LICENSE) · [品牌图标使用范围](BRAND.md)

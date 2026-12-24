@@ -1,0 +1,73 @@
+# <img src="web/pixotap.png" width="36" alt=""> PixoTap Feedback
+
+**Let users point to a problem in your app. Give your coding agent one reviewed brief.**
+
+[简体中文](README.zh-CN.md) · [Web widget](#add-it-to-your-app) · [SwiftUI](#swiftui) · [Other platforms](docs/API.md) · [Agent setup](docs/RUNNER.md) · [Download ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/archive/refs/heads/main.zip)
+
+An independent project in the PixoTap ecosystem for solo developers. Self-host it with Node.js 24 and SQLite. No account, runtime dependencies or AI key required to collect and review feedback.
+
+![A user marks the play button and suggests a larger touch target](docs/feedback.png)
+
+## Try the complete loop
+
+~~~sh
+git clone https://github.com/jiaqihu670-max/pixotap-feedback.git
+cd pixotap-feedback
+npm run demo
+~~~
+
+Open [the local player](http://127.0.0.1:4177). Click the PixoTap icon, drag around Play and type **Make the play button larger**. Click **发送** to send. In **作者工作台** (review), choose **批准所选** (approve selected) and confirm. Download the [Markdown brief](docs/example-brief.md) or use **查看变化** to see the larger button.
+
+The demo has a separate database and built-in presets for the player. It works offline without a coding agent. The widget supports English and Simplified Chinese. The author dashboard and generated proposals use Simplified Chinese, with bilingual instructions in the exported brief.
+
+## Add it to your app
+
+Run the feedback service from the cloned folder.
+
+~~~sh
+npm start
+~~~
+
+For a local web app, paste this before the closing body tag.
+
+~~~html
+<script defer src="http://127.0.0.1:4178/pixotap.js"></script>
+~~~
+
+Open the [author dashboard](http://127.0.0.1:4178/#review). To try a separate host app, run `node examples/serve.mjs` in a second terminal and visit [the sample reading list](http://127.0.0.1:4190). The same script works with HTTP(S) pages inside Electron and WebViews.
+
+**Before distributing your app**, [deploy one service per project](docs/API.md#hosting) and replace the local origin with your HTTPS service URL. The default local dashboard trusts local processes. Keep the local port private.
+
+~~~html
+<button data-pixotap="player.play">Play</button>
+<script defer src="https://feedback.example.org/pixotap.js"
+        data-page="/player" data-version="1.4.0" data-locale="en"></script>
+~~~
+
+Use stable control names and page labels to group reports across screen sizes. Users can annotate up to eight regions per submission. The widget sends notes, app version, page identifier, control locator, viewport, scroll position and normalized rectangles. It takes no screenshots and reads no input values. See [privacy and integration details](docs/API.md).
+
+### SwiftUI
+
+Copy [PixoTapFeedback.swift](native/PixoTapFeedback.swift) into a macOS 14+ or iOS 17+ target and add [pixotap.png](web/pixotap.png) to the asset catalog as `pixotap`. Apply the modifier to the root view. Optionally tag individual controls with `.pixoTapTarget("player.play")`.
+
+~~~swift
+PlayerView()
+    .pixoTapFeedback(baseURL: URL(string: "https://feedback.example.org")!,
+                     page: "/player", version: "1.4.0")
+~~~
+
+For other frameworks, submit the same [JSON payload](docs/API.md#send-a-report).
+
+## Decide what happens next
+
+| Mode | What happens after submission |
+| --- | --- |
+| Author review (default) | The service groups similar notes. Inspect the proposal and evidence, edit it, then approve or set aside each group. |
+| Automatic | Explicitly enable **全自动** to batch new submissions after 60 seconds. Existing drafts and detected conflicts stay in review. |
+| With the optional runner | A separate process takes authorized briefs, runs your agent and tests, then creates a local Git branch or fast-forwards a dedicated checkout. |
+
+Each approved batch produces one Markdown file in `.data/briefs/`. The file includes original notes, locations, proposed outcomes and acceptance checks. Grouping uses local Chinese and English keyword rules. It can miss nuance. Public feedback is untrusted, so review the scope before enabling automation.
+
+The [runner](docs/RUNNER.md) is opt-in. The default service never modifies source code. The runner has no push, release or deployment step. Run `npm test` to exercise the approval gates and Git workflow with a deterministic test agent.
+
+[MIT code license](LICENSE) · [Icon usage](BRAND.md)

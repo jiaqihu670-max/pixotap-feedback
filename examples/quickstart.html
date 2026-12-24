@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reading list · PixoTap example</title>
+    <style>
+      :root {
+        font:
+          16px/1.6 system-ui,
+          sans-serif;
+        color: #242c27;
+        background: #f5f5f1;
+      }
+      main {
+        max-width: 440px;
+        margin: 12vh auto;
+        padding: 32px;
+        border-radius: 22px;
+        background: white;
+      }
+      button {
+        border: 0;
+        background: #203c31;
+        color: white;
+        border-radius: 10px;
+        padding: 14px 22px;
+        font: inherit;
+        cursor: pointer;
+      }
+      h1 {
+        line-height: 1.2;
+        letter-spacing: -1.2px;
+      }
+      small {
+        display: block;
+        margin-top: 30px;
+        color: #747670;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 data-pixotap="book-title">The Wind in the Willows</h1>
+      <p>Chapter 1 · The River Bank</p>
+      <button type="button" data-pixotap="bookmark" aria-pressed="false">Save for later</button>
+      <small>Try the PixoTap icon in the corner. Mark the save button and ask for a larger tap target.</small>
+    </main>
+    <script>
+      const bookmark = document.querySelector('button')
+      bookmark.onclick = () => {
+        const saved = bookmark.getAttribute('aria-pressed') !== 'true'
+        bookmark.setAttribute('aria-pressed', String(saved))
+        bookmark.textContent = saved ? 'Saved ✓' : 'Save for later'
+      }
+    </script>
+    <!-- Paste this one line into your own page. Replace the origin for production. -->
+    <script defer src="http://127.0.0.1:4178/pixotap.js"></script>
+  </body>
+</html>

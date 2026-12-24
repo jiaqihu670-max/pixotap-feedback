@@ -1,0 +1,10 @@
+{
+  "service": "http://127.0.0.1:4178",
+  "repo": "/absolute/path/to/your/disposable-app-clone",
+  "base": "main",
+  "mode": "branch",
+  "files": ["src/player.css"],
+  "agent": ["codex", "exec", "--sandbox", "workspace-write", "-"],
+  "test": ["node", "--test"],
+  "timeoutSeconds": 900
+}
