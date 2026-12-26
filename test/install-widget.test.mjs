@@ -91,6 +91,26 @@ test('handwritten widget configurations are left untouched', (t) => {
   }
 })
 
+test('the connection check uses real script tags and validates the service and endpoint', (t) => {
+  const samples = '<!-- <script src="/pixotap.js"></script> --><script>const example = "pixotap.js"</script>'
+  const matching = `<script src="${local}/pixotap.js?v=2" data-endpoint="${local}/"></script>`
+  for (const [tags, status] of [
+    [samples, 0],
+    [samples + matching, 0],
+    [samples + '<script src="https://other.example/pixotap.js"></script>', 1],
+    [matching + '<script src="/pixotap.js"></script>', 1],
+    [`<script data-endpoint="https://other.example" src="${local}/pixotap.js"></script>`, 1],
+  ]) {
+    const html = simple.replace('</body>', tags + '</body>')
+    const { run, read } = fixture(t, html)
+    const result = run(local, '--require-service')
+    assert.equal(result.status, status, result.stderr)
+    if (tags === samples) assert.ok(read().includes(`src="${local}/pixotap.js"`))
+    else assert.equal(read(), html)
+    if (status) assert.match(result.stderr, /another service/)
+  }
+})
+
 test('manual entry tells the developer how to trigger it', (t) => {
   const { run, read } = fixture(t)
   const result = run('http://localhost:4178', '--position', 'manual')

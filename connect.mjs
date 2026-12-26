@@ -61,15 +61,16 @@ function widget(dir, entry, service, dry = false) {
     realpathSync(html) === html && html.startsWith(dir + sep) && !entry.split('/').includes('..'),
     'Choose a regular HTML entry in the application',
   )
-  const source = readFileSync(html, 'utf8')
-  if (/pixotap\.js/i.test(source))
-    check(
-      source.includes(service + '/pixotap.js'),
-      'Existing widget belongs to another service. Keep it intact and check its origin.',
-    )
   execFileSync(
     process.execPath,
-    [join(root, 'install-widget.mjs'), html, '--service', service, ...(dry ? ['--dry-run'] : [])],
+    [
+      join(root, 'install-widget.mjs'),
+      html,
+      '--service',
+      service,
+      '--require-service',
+      ...(dry ? ['--dry-run'] : []),
+    ],
     { stdio: ['ignore', 'pipe', 'pipe'] },
   )
 }

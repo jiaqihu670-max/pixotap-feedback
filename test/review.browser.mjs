@@ -187,7 +187,10 @@ try {
   await locate('#copy-prompt').waitFor()
   assert.equal(await locate('pre').count(), 0)
   const prompt = await locate('#prompt').textContent()
-  assert.ok(prompt.includes(origin() + '/connect.md'))
+  assert.ok(prompt.includes('https://github.com/jiaqihu670-max/pixotap-feedback'))
+  assert.ok(prompt.includes('docs/CONNECT.md'))
+  assert.doesNotMatch(prompt, /localhost|127\.0\.0\.1|随附源码/)
+  assert.match(await locate('.setup-actions a').getAttribute('href'), /github\.com.*releases.*\.zip$/)
   assert.ok(prompt.includes('只有我点批准后'))
   await page.evaluate(() =>
     Object.defineProperty(navigator, 'clipboard', {

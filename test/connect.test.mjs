@@ -51,7 +51,7 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   git('init', '-qb', 'main')
   writeFileSync(
     join(repo, 'index.html'),
-    '<html><body><button data-pixotap="save">Save</button></body></html>\n',
+    '<html><body><!-- pixotap.js --><button data-pixotap="save">Save</button></body></html>\n',
   )
   git('add', 'index.html')
   git('-c', 'user.name=Test', '-c', 'user.email=example@localhost', 'commit', '-qm', 'fixture')
@@ -83,7 +83,14 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   }
   const { service: origin } = connection
   assert.equal(JSON.parse(cli()).service, origin)
-  assert.equal(readFileSync(join(repo, 'index.html'), 'utf8').match(/pixotap\.js/g).length, 1)
+  const installed = readFileSync(join(repo, 'index.html'), 'utf8')
+  assert.equal(installed.match(/\/pixotap\.js/g).length, 1)
+  // A reference to the expected service in a comment must not hide a different active service.
+  const other = installed.replace(origin, 'https://other.example').replace('<!-- ', '<!-- ' + origin + '/')
+  writeFileSync(join(repo, 'index.html'), other)
+  assert.throws(() => cli(), /another service/)
+  assert.equal(readFileSync(join(repo, 'index.html'), 'utf8'), other)
+  writeFileSync(join(repo, 'index.html'), installed)
   const call = (path, body) =>
     fetch(origin + '/api/' + path, {
       method: body ? 'POST' : 'GET',
@@ -141,4 +148,29 @@ test('an approval-only server rejects automatic mode even when the remote worker
   })
   assert.equal(res.status, 409)
   assert.equal(store.state().automatic, false)
+})
+
+test('public guide, README and local dashboards distribute one pinned, portable prompt', async (t) => {
+  const { download, prompt, repository, version } = await import('../docs/install.js')
+  const source = (name) => readFileSync(new URL('../' + name, import.meta.url), 'utf8')
+  assert.equal(version, JSON.parse(source('package.json')).version)
+  assert.ok(
+    prompt.includes(repository) && prompt.includes('v' + version) && prompt.includes('docs/CONNECT.md'),
+  )
+  assert.doesNotMatch(prompt, /127\.0\.0\.1|localhost|随附源码|\/Users\//)
+  assert.ok(source('README.zh-CN.md').includes('> ' + prompt))
+  assert.ok(source('docs/CONNECT.md').includes(download))
+  assert.ok(source('docs/index.html').includes(download))
+  assert.deepEqual(
+    readFileSync(new URL('../docs/pixotap.png', import.meta.url)),
+    readFileSync(new URL('../web/pixotap.png', import.meta.url)),
+  )
+  const dir = fixture(t)
+  const { server } = service({ dir, demo: true })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const result = await fetch('http://127.0.0.1:' + server.address().port + '/install.js')
+  assert.match(result.headers.get('content-type'), /^text\/javascript/)
+  assert.equal(await result.text(), source('docs/install.js'))
 })

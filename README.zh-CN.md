@@ -2,15 +2,15 @@
 
 **让用户在应用里框出问题，把多个人的建议合成一份编程助手可以执行的任务。**
 
-[English](README.md) · [下载源码 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/archive/refs/heads/main.zip) · [查看任务文件示例](docs/example-brief.md) · [其他平台接口](docs/API.md)
+[English](README.md) · [下载源码 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.3.0/PixoTap-Feedback-0.3.0.zip) · [查看任务文件示例](docs/example-brief.md) · [其他平台接口](docs/API.md)
 
 这是 PixoTap 生态中面向独立开发者的子项目。每个开发者运行自己的服务，反馈进入自己的 SQLite 数据库。收集、归并、审批和导出都无需注册账号或配置 AI 密钥。
 
 ## 让 AI 接入
 
-打开[接入指南](http://127.0.0.1:4177/#install)，点「复制提示词」，粘贴到能读写目标项目的编程助手里。手动步骤在第二个选项。若助手与浏览器不在同一台电脑，把本版源码包和下面这段话一起发给它。
+打开[公开接入指南](https://jiaqihu670-max.github.io/pixotap-feedback/)，复制提示词，粘贴给能联网、读写项目和执行命令的编程助手。助手会从 GitHub 获取对应版本，不用你下载或转发文件。想自己配置时可切到「手动接入」。
 
-> 请在当前项目接入 PixoTap Feedback。先读随附源码包的 docs/CONNECT.md，根据项目选择合适的反馈入口，配置收件服务和我已授权的本机编程助手，并完成验证。用户能框选、留言和发送。工作台自动归并相似意见，生成可隐藏的总结，保留原话。只有我批准后才能在独立分支自动修复和测试，不推送、不发布。优先复用我的服务器，没有就先在本机跑通。最后给我工作台地址和验证结果。
+> 请从 https://github.com/jiaqihu670-max/pixotap-feedback 下载 v0.3.0 到项目外，先读 docs/CONNECT.md，直接为当前项目接入反馈图标、收件和可隐藏的自动总结，只有我点批准后才让我的编程助手在独立分支修复并测试，不推送、不发布，完成自测后给我工作台地址。
 
 自动总结在收件端按本地规则生成。作者可隐藏总结、逐项查看原话、编辑、批准、搁置或批量处理。摘要与合并可能误判，不会因低频自动丢弃建议。外部用户需要能访问的 HTTPS 收件服务。开发者可以复用自己的主机，修复任务由开发机上的运行器领取，代码无需常驻收件服务器。[接入助手说明](docs/CONNECT.md)
 

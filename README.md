@@ -2,13 +2,17 @@
 
 **Let users point to a problem in your app. Give your coding agent one reviewed brief.**
 
-[简体中文](README.zh-CN.md) · [Web widget](#add-it-to-your-app) · [SwiftUI](#swiftui) · [Other platforms](docs/API.md) · [Agent setup](docs/RUNNER.md) · [Download ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/archive/refs/heads/main.zip)
+[简体中文](README.zh-CN.md) · [Web widget](#add-it-to-your-app) · [SwiftUI](#swiftui) · [Other platforms](docs/API.md) · [Agent setup](docs/RUNNER.md) · [Download ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.3.0/PixoTap-Feedback-0.3.0.zip)
 
 An independent project in the PixoTap ecosystem for solo developers. Self-host it with Node.js 24 and SQLite. No account, runtime dependencies or AI key required to collect and review feedback.
 
 ## Connect with a coding assistant
 
-Open the [AI setup page](http://127.0.0.1:4177/#install) on a running demo and copy the prompt into a coding assistant with access to your project. The second option provides manual instructions. If the assistant cannot reach your machine, attach the source archive and point it to [docs/CONNECT.md](docs/CONNECT.md). Feedback is grouped and summarized with local rules. Authors can hide the summary, inspect original comments, and approve individual proposals or a selection. The project launcher requires author approval before an agent runs. Remote users need a reachable HTTPS service, which you can run on your own infrastructure.
+Open the [public setup page](https://jiaqihu670-max.github.io/pixotap-feedback/) and copy the prompt into a coding assistant that can access GitHub, edit your project and run commands. The assistant downloads the tagged version. No archive attachment is needed. Manual setup is the second option.
+
+> Download v0.3.0 of https://github.com/jiaqihu670-max/pixotap-feedback outside this project. Read docs/CONNECT.md first, then integrate the feedback button, inbox and optional summary into this project. Wait for my approval before my coding assistant makes and tests fixes on a separate branch. Do not push or publish. Verify the setup and give me the dashboard URL.
+
+Feedback is grouped and summarized with local rules. Authors can hide the summary, inspect original comments, and approve individual proposals or a selection. The project launcher requires author approval before an agent runs. Remote users need a reachable HTTPS service, which you can run on your own infrastructure.
 
 ![A user marks the play button and suggests a larger touch target](docs/feedback.png)
 

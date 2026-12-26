@@ -979,6 +979,12 @@ pre {
   overflow-wrap: anywhere;
   user-select: text;
 }
+.setup-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
 #copy-prompt {
   margin-left: auto;
   padding: 12px 22px;

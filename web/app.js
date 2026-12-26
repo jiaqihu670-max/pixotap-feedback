@@ -1,3 +1,4 @@
+import { prompt as setupPrompt, download } from './install.js'
 import { player } from './player.js'
 import { icon } from './icons.js'
 const $ = (s) => document.querySelector(s)
@@ -203,20 +204,14 @@ function install(manual) {
     </div>
   </section>`
   if (!manual) {
-    const prompt = [
-      '请直接在当前项目接入 PixoTap Feedback。先读 ' +
-        config.url +
-        '/connect.md 或源码包中的 docs/CONNECT.md，自己识别技术栈、配置服务并验证。',
-      '在合适的位置加一个反馈图标，让用户能框选、留言和发送。自动合并相似反馈，生成可隐藏的总结，保留原话供我审核。',
-      '只有我点批准后，才让本机的编程助手自动在独立分支修复并测试，不推送、不发布。优先复用我的服务器，没有就先在本地跑通。最后给我工作台地址和验证结果。',
-    ].join('\n\n')
     app.innerHTML = `<div class="install-page">${header}
       <section class="card ai-guide" aria-labelledby="prompt-heading">
         <h2 id="prompt-heading">把这段话发给你的 AI 编程助手</h2>
-        <div class="code prompt" id="prompt">${escape(prompt)}</div>
-        <button type="button" class="btn primary" id="copy-prompt">${icon('copy')}复制提示词</button>
+        <div class="code prompt" id="prompt">${escape(setupPrompt)}</div>
+        <div class="setup-actions"><a class="link" href="${download}">${icon('download', 17)}下载 ZIP</a>
+        <button type="button" class="btn primary" id="copy-prompt">${icon('copy')}复制提示词</button></div>
       </section></div>`
-    $('#copy-prompt').onclick = () => copy(prompt)
+    $('#copy-prompt').onclick = () => copy(setupPrompt)
     return
   }
   const code = config.demo ? 'http://127.0.0.1:4178' : config.url

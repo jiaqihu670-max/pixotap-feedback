@@ -18,6 +18,7 @@ const positions = ['bottom-right', 'bottom-left', 'top-right', 'top-left', 'left
 const usage = `node install-widget.mjs "/path/to/app/index.html" --service http://127.0.0.1:4178 [--position bottom-right] [--dry-run]
   --service   本机 HTTP 或 HTTPS 服务地址，只填写来源，不含路径、密钥或参数。
   --position  ${positions.join(' | ')}，默认右下角。manual 需自行添加触发按钮。
+  --require-service  若已有脚本指向其他反馈服务，停止接入。
   --dry-run   仅预览，不写入文件。已有 PixoTap 脚本时保留原配置。`
 
 function origin(value) {
@@ -34,20 +35,30 @@ function origin(value) {
   return url.origin
 }
 
-function hasWidget(tag) {
+function hasWidget(tag, expected) {
   const attrs = /\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
+  let src, endpoint
   for (const [, name, double, single, bare] of tag.matchAll(attrs)) {
-    if (name.toLowerCase() !== 'src') continue
-    return /(?:^|\/)pixotap\.js(?:[?#]|$)/i.test((double ?? single ?? bare ?? '').trim())
+    const value = (double ?? single ?? bare ?? '').trim()
+    if (name.toLowerCase() === 'src') src ??= value
+    if (name.toLowerCase() === 'data-endpoint') endpoint ??= value
   }
-  return false
+  const path = src?.split(/[?#]/, 1)[0]
+  if (!path || !/(?:^|\/)pixotap\.js$/i.test(path)) return false
+  if (
+    expected &&
+    (path !== expected + '/pixotap.js' || (endpoint && URL.parse(endpoint)?.origin !== expected))
+  )
+    throw new Error('Existing widget belongs to another service. Keep it intact and check its origin.')
+  return true
 }
 
 // Skip comments and raw text so an HTML example or a JS string cannot become the insertion point.
-function insert(html, snippet) {
+function insert(html, snippet, expected) {
   const tags = /<!--|<(\/?)([a-z][\w:.-]*)(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi
   const invalid = new Error('请提供有完整 <body> 和 </body> 的静态 HTML 入口。文件未修改。')
   let start, end
+  let installed = false
   for (let match; (match = tags.exec(html));) {
     if (match[0] === '<!--') {
       const close = html.indexOf('-->', tags.lastIndex)
@@ -65,12 +76,16 @@ function insert(html, snippet) {
     }
     if (match[1] || !['script', 'style', 'textarea', 'title', 'iframe', 'noscript', 'xmp'].includes(name))
       continue
-    if (name === 'script' && hasWidget(match[0])) return null
+    if (name === 'script' && hasWidget(match[0], expected)) {
+      if (!expected) return null
+      installed = true
+    }
     const close = new RegExp('</' + name + '\\s*>', 'gi')
     close.lastIndex = tags.lastIndex
     if (!close.test(html)) throw invalid
     tags.lastIndex = close.lastIndex
   }
+  if (installed) return null
   if (end === undefined) throw invalid
   const body = html.slice(start, end)
   const lineBreak = html.match(/\r\n?|\n/)?.[0]
@@ -88,6 +103,7 @@ function install() {
       service: { type: 'string' },
       position: { type: 'string' },
       'dry-run': { type: 'boolean' },
+      'require-service': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
@@ -103,7 +119,7 @@ function install() {
   if (!stat.isFile() || stat.nlink !== 1) throw new Error('请直接指定普通 HTML 文件，不能使用链接。')
   const source = readFileSync(file)
   if (!isUtf8(source) || source.includes(0)) throw new Error('只支持 UTF-8 HTML 文件。')
-  const updated = insert(source.toString(), snippet)
+  const updated = insert(source.toString(), snippet, values['require-service'] ? base : null)
   if (updated === null) return console.log('已存在 pixotap.js，保留原配置，未修改文件。', file)
   if (values['dry-run']) console.log('预览，未修改文件。', file)
   else {

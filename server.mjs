@@ -12,6 +12,7 @@ const assets = new Map(
     ['/', 'text/html'],
     ['/app.css', 'text/css'],
     ['/app.js', 'text/javascript'],
+    ['/install.js', 'text/javascript', 'docs/install.js'],
     ['/icons.js', 'text/javascript'],
     ['/player.js', 'text/javascript'],
     ['/pixotap.js', 'text/javascript'],

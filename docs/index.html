@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PixoTap Feedback · 接入指南</title>
+    <meta
+      name="description"
+      content="给 AI 编程助手一句提示词，为你的项目加上反馈入口。用户框选留言，你批准后，AI 自动修改代码并测试。"
+    />
+    <link rel="icon" href="./pixotap.png" />
+    <link rel="stylesheet" href="./setup.css" />
+    <script type="module" src="./setup.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="./"
+          ><img src="./pixotap.png" width="40" height="40" alt="" />PixoTap<span>Feedback</span></a
+        >
+        <a class="github" href="https://github.com/jiaqihu670-max/pixotap-feedback" aria-label="GitHub 仓库">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="currentColor"
+            stroke="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M12 .6a11.6 11.6 0 0 0-3.67 22.6c.58.11.79-.25.79-.56v-2.19c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.03 1.78 2.72 1.26 3.38.97.1-.75.4-1.26.73-1.55-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.46-2.31 1.2-3.12-.12-.29-.52-1.47.12-3.07 0 0 .98-.31 3.19 1.19a11 11 0 0 1 5.81 0c2.21-1.5 3.19-1.19 3.19-1.19.64 1.6.24 2.78.12 3.07a4.48 4.48 0 0 1 1.19 3.12c0 4.46-2.72 5.44-5.31 5.73.42.36.79 1.07.79 2.16v3.21c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .6Z"
+            /></svg
+          >GitHub
+        </a>
+      </div>
+    </header>
+    <main>
+      <div class="title">
+        <h1>接入指南</h1>
+        <nav aria-label="接入方式">
+          <a href="#install" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M9 3C10 9 11 11 17 12C11 13 10 15 9 21C8 15 7 13 1 12C7 11 8 9 9 3ZM19 2v6m-3-3h6m-3 11v5m-2.5-2.5h5"
+              /></svg
+            >AI 接入
+          </a>
+          <a href="#install/manual">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16" /></svg
+            >手动接入
+          </a>
+        </nav>
+      </div>
+      <section id="ai" aria-labelledby="ai-heading">
+        <h2 id="ai-heading">把这段话发给你的 AI 编程助手</h2>
+        <p id="prompt" tabindex="0">正在加载提示词…</p>
+        <div class="actions">
+          <a
+            class="download"
+            href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.3.0/PixoTap-Feedback-0.3.0.zip"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4" /></svg
+            >下载 ZIP<span>v0.3.0</span>
+          </a>
+          <button id="copy-prompt" type="button" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="8" y="8" width="13" height="13" rx="2" />
+              <path d="M16 5V3H3v13h2" />
+            </svg>
+            <span aria-live="polite">复制提示词</span>
+          </button>
+        </div>
+        <p id="copy-help" role="status" hidden>已选中提示词，请用系统的复制功能。</p>
+        <noscript
+          >请从<a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.3.0/README.zh-CN.md"
+            >中文指南</a
+          >复制提示词，或直接下载 ZIP。</noscript
+        >
+      </section>
+      <section id="manual" aria-labelledby="manual-heading" hidden>
+        <h2 id="manual-heading">在自己的项目中接入</h2>
+        <ol>
+          <li>
+            <a
+              class="download"
+              href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.3.0/PixoTap-Feedback-0.3.0.zip"
+              >下载 v0.3.0 ZIP</a
+            >，解压到项目目录之外。准备好 Node.js 24+、Git 和已登录的 Codex CLI。
+          </li>
+          <li>
+            在解压目录执行下方命令。静态网页示例使用已提交的 index.html，替换为你的项目路径和真实测试命令。
+            <pre><code>node connect.mjs --repo "/path/to/app" --entry index.html --test '["node","--test"]'</code></pre>
+          </li>
+          <li>
+            打开命令返回的工作台，在应用里提交一条测试反馈。确认后，编程助手会在独立分支修改代码并运行测试。
+          </li>
+        </ol>
+        <div class="more">
+          <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.3.0/docs/CONNECT.md"
+            >更多接入方式 ↗</a
+          >
+          <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.3.0/docs/API.md">公网收件 ↗</a>
+          <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.3.0/docs/RUNNER.md"
+            >自动修复 ↗</a
+          >
+        </div>
+      </section>
+      <footer>
+        使用能联网、读写项目和执行命令的编程助手。向外部用户收集反馈时，可复用自己的 HTTPS 服务。
+      </footer>
+    </main>
+  </body>
+</html>
