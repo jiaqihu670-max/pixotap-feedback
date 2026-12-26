@@ -28,6 +28,7 @@ Open your HTTPS URL and enter the author secret in the dashboard. The key is kep
 | `PIXOTAP_ORIGINS` | Comma-separated browser origins allowed to submit. Include scheme and any non-default port. Local HTTP loopback apps are allowed in local development. |
 | `PIXOTAP_ADMIN_TOKEN` | Required in network mode. Generate a random secret of 32+ characters. |
 | `PIXOTAP_RUNNER_TOKEN` | Optional, must differ from the admin secret. Enables delivery of newly authorized jobs to the runner. |
+| `PIXOTAP_REQUIRE_APPROVAL` | Set to `1` to keep every new submission under manual review. Disables the automation switch and its API. Unbatched items return to review. Existing approved jobs remain eligible. |
 | `PIXOTAP_DATA` | Path for SQLite, its WAL files and Markdown exports. Defaults to `.data/` under the working directory. Keep it outside public assets and Git. |
 | `PIXOTAP_BATCH_SECONDS` | 1–86400. Defaults to 60. The first submission starts a batch timer. |
 | `HOST`, `PORT` | Bind host and port. When a proxy is on another machine, isolate the listener on a private network. |
@@ -37,6 +38,7 @@ Generate each secret separately, for example with `node -p "require('node:crypto
 **Deployment checklist**
 
 - Expose only the necessary endpoints. The public assets for embedding are `/pixotap.js` and `/pixotap.png`. Capture uses `POST` and CORS preflight `OPTIONS` on `/api/feedback`. Limit access to the dashboard and runner endpoints at your proxy.
+- For guided setup, make `/connect.md` and `/feedback-kit.tar.gz` reachable by the coding assistant. The package uses a fixed list of public distribution files and requires the tar utility on the serving host. Keep local configuration, keys, user data and custom private code out of those files. If these endpoints are restricted, give the assistant the corresponding release source archive instead.
 - Browser origin checks do not authenticate a caller. Native clients can send reports without an Origin header. Add edge rate limits and abuse filtering for public apps. The built-in limit is 40 submissions per minute per socket IP. Behind a proxy, requests can share that IP.
 - The service stores reports, decisions and briefs until you remove the data. Define retention and user disclosure before rollout. Back up the data directory with the service stopped or with SQLite-aware tools. Do not publish feedback, databases or customer screenshots in GitHub issues.
 - Use one persistent process. Large inboxes require additional pagination and capacity planning. The dashboard shows the latest 100 decisions plus older ready, running and failed jobs. Brief files remain on disk.

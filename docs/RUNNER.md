@@ -1,5 +1,13 @@
 # Send approved work to a coding agent
 
+## Setup from the AI prompt
+
+Use the **AI 接入** option on the installation page to copy the prompt. The agent can read [the setup instructions](CONNECT.md), obtain the same version from the running server and run `node connect.mjs` in the separate kit directory. It selects an unused loopback port, saves settings per project under `.codex-local/connections`, creates a dedicated local Git worktree, and starts the dashboard and worker together. A static HTML entry can be connected automatically. Other frameworks need the appropriate component in the target project. Only use trusted local configuration and test commands.
+
+Setup starts from the project's current Git commit. Keep the checked-out UI files clean. The installation step writes the widget to the specified host entry and to a separate setup branch. Each approved repair starts from that dedicated branch and produces a new local `pixotap/<id>` branch. Integrating the fix into the application, moving the worktree to a newer baseline and publishing are separate operations. The worker survives closing the chat but is not a system startup service. To restart or inspect a connection, run `node connect.mjs --repo /path/to/project` in its original kit directory. Add `--stop` to stop it.
+
+To require approvals on an independently hosted server, set `PIXOTAP_REQUIRE_APPROVAL=1`. Run the separate worker on a development machine using the same runner token as the server. Only the inbox must remain online for incoming feedback. Approved jobs wait for the worker. The built-in digest uses local grouping rules and excerpts and never contacts a model. Hidden summaries can be restored without losing the review queue.
+
 ## Local Codex launcher
 
 Run `codex login status` to check your [Codex CLI](https://developers.openai.com/codex/noninteractive/) session. Start `npm run codex` to try a local player. The launcher runs a loopback-only author dashboard on port 4178, the example on 4191 and one worker with an in-memory token. It enforces manual approval on the server. This mode uses `codex exec` with a writable workspace sandbox, temporary sessions, no web search or subagents and no user configuration overrides. Your account handles authentication and usage. Keep the terminal open. Do not forward these ports.

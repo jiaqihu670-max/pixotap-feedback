@@ -140,14 +140,16 @@ async function listen(server, port) {
   await once(server, 'listening')
 }
 
-async function main() {
-  const project = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : null
+export function checkLogin() {
   try {
     execFileSync('codex', ['login', 'status'], { stdio: 'ignore', timeout: 15000 })
   } catch {
     throw new Error('请安装 Codex CLI 并执行 codex login，然后重新启动。')
   }
-  const { config, codex, dir } = configuration(join(root, '.codex-local'), project)
+}
+export async function launch({ config, codex, dir }) {
+  const endpoint = new URL(config.service)
+  check(endpoint.hostname === '127.0.0.1' && endpoint.protocol === 'http:' && endpoint.port, 'Local use only')
   const runnerToken = randomBytes(32).toString('hex')
   const { server, store } = service({ dir, codex, runnerToken })
   const player = codex.preview ? playerServer(config.repo) : null
@@ -159,9 +161,13 @@ async function main() {
   process.on('SIGINT', shutdown)
   try {
     if (player) await listen(player, 4191)
-    await listen(server, 4178)
+    await listen(server, Number(endpoint.port))
     store.markInterrupted()
-    console.log('作者工作台', origin + '/#review', '· 批准后交给 Codex，按 Control+C 停止。')
+    console.log(
+      '作者工作台',
+      config.service + '/#review',
+      '· 批准后交给' + (codex.agentLabel || 'Codex') + '，按 Control+C 停止。',
+    )
     console.log('本地项目', config.repo, '·', config.base, '·', config.mode)
     if (player) console.log('播放器', preview)
     while (!stop) {
@@ -177,6 +183,11 @@ async function main() {
     server.close()
     player?.close()
   }
+}
+async function main() {
+  const project = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : null
+  checkLogin()
+  await launch(configuration(join(root, '.codex-local'), project))
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   main().catch((err) => {

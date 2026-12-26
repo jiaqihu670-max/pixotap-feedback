@@ -150,11 +150,18 @@ function route() {
   window.PixoTapFeedback?.destroy()
   dirty = false
   const hash = location.hash.slice(1)
-  view = ['install', 'review'].includes(hash) ? hash : config.demo ? 'demo' : 'review'
+  view =
+    hash === 'install/manual'
+      ? 'install'
+      : ['install', 'review'].includes(hash)
+        ? hash
+        : config.demo
+          ? 'demo'
+          : 'review'
   nav()
   if (view === 'demo') demo()
   if (view === 'review') review()
-  if (view === 'install') install()
+  if (view === 'install') install(hash === 'install/manual')
   window.scrollTo(0, 0)
 }
 function demo() {
@@ -173,7 +180,7 @@ function demo() {
   deck = player($('.player'), icon, state.player)
   const sdk = document.createElement('script')
   sdk.dataset.page = '/player'
-  sdk.dataset.version = '0.2.0'
+  sdk.dataset.version = '0.3.0'
   sdk.src = '/pixotap.js'
   sdk.onload = () => {
     sdk.remove()
@@ -187,28 +194,55 @@ function demo() {
     toast('播放器已还原，审批记录保留。')
   }
 }
-function install() {
+function install(manual) {
+  const header = `<section class="intro install-intro">
+    <h1>接入指南</h1>
+    <div class="install-switch" role="group" aria-label="接入方式">
+      <a href="#install" ${manual ? '' : 'aria-current="page"'}>${icon('spark', 17)}AI 接入</a>
+      <a href="#install/manual" ${manual ? 'aria-current="page"' : ''}>${icon('code', 17)}手动接入</a>
+    </div>
+  </section>`
+  if (!manual) {
+    const prompt = [
+      '请直接在当前项目接入 PixoTap Feedback。先读 ' +
+        config.url +
+        '/connect.md 或源码包中的 docs/CONNECT.md，自己识别技术栈、配置服务并验证。',
+      '在合适的位置加一个反馈图标，让用户能框选、留言和发送。自动合并相似反馈，生成可隐藏的总结，保留原话供我审核。',
+      '只有我点批准后，才让本机的编程助手自动在独立分支修复并测试，不推送、不发布。优先复用我的服务器，没有就先在本地跑通。最后给我工作台地址和验证结果。',
+    ].join('\n\n')
+    app.innerHTML = `<div class="install-page">${header}
+      <section class="card ai-guide" aria-labelledby="prompt-heading">
+        <h2 id="prompt-heading">把这段话发给你的 AI 编程助手</h2>
+        <div class="code prompt" id="prompt">${escape(prompt)}</div>
+        <button type="button" class="btn primary" id="copy-prompt">${icon('copy')}复制提示词</button>
+      </section></div>`
+    $('#copy-prompt').onclick = () => copy(prompt)
+    return
+  }
   const code = config.demo ? 'http://127.0.0.1:4178' : config.url
   const snippet = '<script defer src="' + code + '/pixotap.js"></script>'
   const block = (value) =>
     `<div class="code"><pre>${escape(value)}</pre><button class="copy" aria-label="复制代码">${icon('copy')}</button></div>`
-  app.innerHTML = `<section class="intro"><div><h1>接入你的应用</h1><p>一个项目运行一个服务。小组件支持网页、Electron 和 WebView。</p></div></section>
+  app.innerHTML = `<div class="install-page">${header}
     <section class="card guide">
     <h2><b>1</b>启动独立反馈服务</h2>
-    <p>使用 Node.js 24 或更高版本，无需安装依赖。${config.demo ? '试用页使用独立数据库，正式接入请在另一个终端运行以下命令。' : '当前反馈服务已启动。'}</p>
-    ${block('git clone https://github.com/jiaqihu670-max/pixotap-feedback.git\ncd pixotap-feedback\nnpm start')}
+    <p><a href="/feedback-kit.tar.gz" download>下载本版本接入包</a>，每个项目单独运行一套服务。只在本机试用无需另租服务器。收取外部用户的反馈时，可复用支持 Node.js 24、HTTPS 和持久化存储的主机。</p>
+    <p>${config.demo || config.codex?.preview ? '当前播放器使用独立数据库。接入自己的项目时，请在反馈组件源码目录启动专用实例，避免把建议发给示例项目。' : '当前反馈服务已启动。'} 下方命令启动文件模式，审批后自动改代码请看第 3 步。</p>
+    ${block('npm start')}
     <h2><b>2</b>把反馈入口放在你想要的位置</h2><p>直接在 &lt;/body&gt; 前放入这行代码，图标将悬浮在右下角。发布时换成自己的 HTTPS 地址，并在服务端配置允许提交的来源。</p>
     ${block(snippet)}
     <p>自定义位置时，改用下面这段。把按钮移到工具栏、侧边栏或菜单里。已有按钮只需加上 data-pixotap-trigger。脚本每页只加载一次。</p>
     ${block('<button type="button" data-pixotap-trigger>\n  <img src="' + code + '/pixotap.png" width="36" height="36" alt="给开发者反馈">\n</button>\n<script defer src="' + code + '/pixotap.js" data-position="manual"></script>')}
-    <p><a href="${escape(code)}/pixotap.png" download="pixotap.png">下载透明图标</a> · SwiftUI 项目加入 PixoTapFeedback.swift 和名为 pixotap 的图片。在自定义位置放入按钮，将同一份状态传给根视图。</p>
+    <p><a href="/pixotap.png" download="pixotap.png">下载透明图标</a> · SwiftUI 项目加入 <a href="/native/PixoTapFeedback.swift" download>PixoTapFeedback.swift</a> 和名为 pixotap 的图片。在自定义位置放入按钮，将同一份状态传给根视图。其他平台可按<a href="/docs/API.md" target="_blank" rel="noreferrer">提交接口</a>接入。</p>
     ${block('@State private var showFeedback = false\n\n// 工具栏或页面任意位置\nPixoTapFeedbackButton(isPresented: $showFeedback, size: 28)\n\n// 页面根视图\nPlayerView().pixoTapFeedback(\n    baseURL: URL(string: "' + code + '")!, page: "/player",\n    isPresented: $showFeedback, showsFloatingButton: false\n)')}
     <p>为重要控件加上稳定标识，方便把不同用户的意见归到一起。</p>${block('<button data-pixotap="play">播放</button>')}
     <h2><b>3</b>审批后让 Codex 改代码</h2>
     <p>本地先运行 <code>npm run codex</code> 体验独立播放器。接入自己的项目时，复制 examples/runner.json 为 runner.local.json，设置专用工作副本、基础分支、允许修改的文件和测试命令。每次只启动一个服务。</p>
     ${block('npm run codex -- runner.local.json')}
     <p>打开 <a href="${escape(code)}/#review">作者工作台</a>，核对项目和方案。批准后在「处理记录」查看结果。使用 npm start 的默认文件模式仍可下载 Markdown。</p>
-    <a class="link" href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/main/README.zh-CN.md" rel="noreferrer" target="_blank">部署与自动化文档 ${icon('arrow')}</a></section>`
+    <p>线上请在服务器配置 HTTPS、作者密钥、独立的运行器密钥和 PIXOTAP_REQUIRE_APPROVAL=1，运行 npm start。在开发机配置相同的运行器密钥，将 runner.local.json 的 service 指向线上地址，再运行下方命令。收件时只需服务器在线，执行修复时开发机也要在线。npm run codex 只连接本机。</p>
+    ${block('node runner.mjs runner.local.json')}
+    <a class="link" href="/docs/RUNNER.md" rel="noreferrer" target="_blank">部署与运行器说明 ${icon('arrow')}</a></section></div>`
   for (const b of document.querySelectorAll('.copy'))
     b.onclick = () => copy(b.previousElementSibling.textContent)
 }
@@ -237,32 +271,69 @@ function evidence(note) {
   return `<li><div class="map" title="框选区域" style="aspect-ratio:${note.viewport.width}/${note.viewport.height}"><div style="left:${x};top:${y};width:${w};height:${h}"></div></div>
     <div><p>${escape(note.text)}</p><small>${escape(note.page)} · ${note.viewport.width} × ${note.viewport.height} · v${escape(note.version)} · ${when(note.created)}</small></div></li>`
 }
+const summaryPreference = 'pt-hide-summary'
+let hideSummary = false
+try {
+  hideSummary = localStorage.getItem(summaryPreference) === 'true'
+} catch {
+  // Private browsing can limit storage. The toggle still works in this tab.
+}
+function reviewSummary(summary) {
+  if (!summary || tab !== 'pending' || !state.pending.length) return ''
+  const topics = summary.highlights
+    .map((item) => `<span><b>${item.reports} 份</b>${escape(item.summary)}</span>`)
+    .join('')
+  return `<details id="review-summary" ${hideSummary ? '' : 'open'}>
+    <summary>${icon('spark', 17)}<strong>自动总结</strong>
+      <span class="summary-hide">隐藏总结</span><span class="summary-show">查看总结</span>${icon('down', 16)}
+    </summary>
+    <p>${escape(summary.text)}</p>
+    ${topics ? `<div class="summary-topics">${topics}</div>` : ''}
+  </details>`
+}
 function group(g, canEdit) {
   const draft = canEdit && drafts.groups[g.id]
   const change = draft?.edit || g.change
   const hint = draft?.updated
     ? draft.edit
       ? '反馈已更新，草稿已保留。请核对原始建议，重新编辑或确认草稿后再批准。'
-      : '反馈已更新，请核对后重新勾选。'
+      : '反馈已更新，请重新核对原始建议。'
     : ''
-  return `<article class="proposal">
+  const singleActions = canEdit && state.pending.length > 1
+  return `<article class="proposal${canEdit ? ' pending-proposal' : ''}">
     <div class="row">${canEdit ? `<input type="checkbox" name="group" value="${g.id}" aria-label="选择此方案" ${draft.selected ? 'checked' : ''}>` : ''}
     <h3>${escape(g.summary)}</h3><span class="tag">${g.reports} 份反馈</span></div>
     <div class="details">
     ${hint ? `<p class="review-hint">${hint}</p>` : ''}
     <p class="change">${escape(change)}</p>
-    ${canEdit ? `<button class="edit link" data-id="${g.id}">${icon('edit', 14)} ${draft.updated && draft.edit ? '核对草稿' : '编辑方案'}</button>` : ''}
     ${config.demo && (g.patch || canEdit) ? `<small class="impact">${g.patch && change === g.change ? '演示可直接应用' : '仅生成任务文件'}</small>` : ''}
-    <details open><summary>${icon('down', 15)}原始建议 · ${g.notes.length}</summary><ul>${g.notes.map(evidence).join('')}</ul></details>
+    ${
+      canEdit
+        ? `<div class="proposal-tools">
+      <button class="edit link" data-id="${g.id}">${icon('edit', 14)} ${draft.updated && draft.edit ? '核对草稿' : '编辑方案'}</button>
+      ${
+        singleActions
+          ? `<button class="link" data-decision="reject" data-id="${g.id}">搁置</button>
+        <button class="btn" data-decision="approve" data-id="${g.id}">${icon('check', 15)}批准</button>`
+          : ''
+      }
+    </div>`
+        : ''
+    }
+    <details class="originals" ${!canEdit || g.conflict || draft.updated ? 'open' : ''}><summary>${icon('down', 15)}原始建议 · ${g.notes.length}</summary><ul>${g.notes.map(evidence).join('')}</ul></details>
     </div></article>`
 }
 function historyRow(b) {
   return `<button class="history" data-batch="${b.id}"><div><strong>${escape(b.summary)}${b.count > 1 ? ' 等 ' + b.count + ' 项' : ''}</strong>
-  <small>${when(b.created)} · ${b.mode === 'auto' ? '自动处理' : '作者操作'}</small></div><span class="tag">${statusText(b.status)}</span>${icon('arrow')}</button>`
+  <small>${when(b.created)} · ${b.mode === 'auto' ? '自动处理' : '作者操作'}</small></div><span class="tag">${escape(statusText(b.status))}</span>${icon('arrow')}</button>`
+}
+function agentLabel(prefix = '', suffix = '') {
+  const name = config.codex?.agentLabel || 'Codex'
+  return [prefix, name, suffix].filter(Boolean).join(name === 'Codex' ? ' ' : '')
 }
 function statusText(status) {
-  if (config.codex && status === 'ready') return '等待 Codex'
-  if (config.codex && status === 'running') return 'Codex 正在修改和验证'
+  if (config.codex && status === 'ready') return agentLabel('等待')
+  if (config.codex && status === 'running') return agentLabel('', '正在修改和验证')
   return states[status]
 }
 function previewLink(label) {
@@ -271,31 +342,39 @@ function previewLink(label) {
 function review() {
   reconcileDrafts()
   const count = state.pending.length
+  const { codex } = config
+  const manual = codex || config.requireApproval
+  if (manual && tab === 'upcoming') tab = 'pending'
   const tabs = [
     ['pending', '待审批', count],
-    ...(config.codex ? [] : [['upcoming', '自动队列', state.upcoming.length]]),
+    ...(manual ? [] : [['upcoming', '自动队列', state.upcoming.length]]),
     ['history', '处理记录', state.history.length],
   ]
   const list = state[tab]
-  const codex = config.codex
   const caption = codex
-    ? '批准后，Codex 会修改「' +
+    ? '批准后，' +
+      escape(agentLabel('', '会修改「')) +
       escape(codex.project) +
       '」并运行测试。' +
       (codex.mode === 'branch'
         ? '通过后保存在独立本地分支。'
         : '通过后更新本地 ' + escape(codex.base) + ' 分支。')
-    : state.automatic
-      ? '自动处理新反馈，未发送的任务可随时转回审批。'
-      : '新反馈会自动归并，只有你批准的方案才会交给编程助手。'
+    : !manual && state.automatic
+      ? '新反馈将自动处理。关闭全自动后，尚未打包的建议转回待审批。'
+      : config.demo
+        ? '批准后，支持的改动会显示在演示播放器上，其他建议生成任务文件。'
+        : state.runner
+          ? '新反馈会自动归并，只有你批准的方案才会交给编程助手。'
+          : '新反馈会自动归并。批准后，下载任务文件交给你的编程助手。'
   const empty =
     tab === 'pending' ? '暂无待审批的建议' : tab === 'upcoming' ? '暂无排队中的新建议' : '暂无处理记录'
   app.innerHTML = `<section class="intro review"><div><h1>作者工作台</h1><p>${caption}</p></div>
-    ${codex ? (codex.preview ? previewLink('打开播放器') : '') : `<button id="mode" role="switch" aria-checked="${state.automatic}" class="btn ${state.automatic ? 'enabled' : ''}">${icon('bolt')}全自动 <i class="switch"></i></button>`}</section>
+    ${manual ? (codex?.preview ? previewLink('打开播放器') : '') : `<button id="mode" role="switch" aria-checked="${state.automatic}" class="btn ${state.automatic ? 'enabled' : ''}">${icon('bolt')}全自动 <i class="switch"></i></button>`}</section>
     <section class="card inbox">
     <div class="tabs">${tabs.map(([id, name, num]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}">${name} <span>${num}</span></button>`).join('')}</div>
     <div id="changed" hidden>反馈已更新，刷新后请重新核对方案。 ${btn('reload', '刷新', 'undo', 'link')}</div>
     ${drafts.runnerChanged ? `<div class="eta" id="delivery" role="status">交付方式已更改。${state.runner ? '批准后运行器可领取任务并修改代码。' : '批准后仅生成文件。'}请重新核对并勾选方案。</div>` : ''}
+    ${reviewSummary(state.summary)}
     ${
       list.length
         ? tab === 'history'
@@ -309,7 +388,7 @@ function review() {
     }
     ${tab === 'pending' && count ? `<div class="selection"><span id="selected"></span>${btn('reject', '搁置')}${btn('approve', '批准所选', 'check', 'btn primary')}</div>` : ''}
     </section>
-    <div class="demo-foot"><span><i></i>${codex ? 'Codex · 逐批审批 · 仅限本地 Git' : config.demo ? '演示数据库 · 仅更改本地播放器' : state.runner ? '已启用运行器接口' : '文件交付 · 未启用运行器'}</span>
+    <div class="demo-foot"><span><i></i>${codex ? escape(agentLabel()) + ' · 逐批审批 · 仅限本地 Git' : config.demo ? '演示数据库 · 仅更改本地播放器' : state.runner ? '已启用运行器接口' : '文件交付 · 未启用运行器'}</span>
     ${config.login ? '<button class="link" id="exit">退出登录</button>' : ''}</div>`
   if ($('#exit'))
     $('#exit').onclick = () => {
@@ -318,6 +397,23 @@ function review() {
       location.reload()
     }
   $('#reload').onclick = () => refresh(true)
+  const summary = $('#review-summary')
+  if (summary)
+    summary.querySelector('summary').onclick = (event) => {
+      event.preventDefault()
+      summary.open = !summary.open
+      saveSummaryPreference()
+    }
+  function saveSummaryPreference() {
+    if (!summary.isConnected || hideSummary === !summary.open) return
+    hideSummary = !summary.open
+    try {
+      localStorage.setItem(summaryPreference, String(hideSummary))
+    } catch {
+      toast('本次选择仅在当前标签页生效。')
+    }
+  }
+  if (summary) summary.ontoggle = saveSummaryPreference
   if ($('#mode'))
     $('#mode').onclick = () => {
       const { automatic, runner } = state
@@ -396,8 +492,10 @@ function review() {
         review()
       }
     }
-  function decide(action) {
-    const ids = selected(),
+  function decide(action, groupId) {
+    const single = groupId && state.pending.find((g) => g.id === groupId)
+    if (groupId && !single) return
+    const ids = single ? [single.id] : selected(),
       yes = action === 'approve'
     const edits = {}
     if (yes) {
@@ -411,10 +509,10 @@ function review() {
     }
     const payload = { action, ids, revision: state.revision, edits }
     ask(
-      (yes ? '批准' : '搁置') + '这 ' + ids.length + ' 项方案？',
+      (yes ? '批准' : '搁置') + (single ? '「' + single.summary + '」？' : '这 ' + ids.length + ' 项方案？'),
       yes
         ? codex
-          ? 'Codex 将收到所选方案、用户原话和定位信息，修改「' +
+          ? agentLabel('', '将收到所选方案、用户原话和定位信息，修改「') +
             codex.project +
             '」的 ' +
             codex.files.join('、') +
@@ -428,7 +526,7 @@ function review() {
                 ? '已连接的运行器可以领取并执行任务。'
                 : '可下载后交给你的编程助手。')
         : '所选建议会进入处理记录，不生成任务文件。',
-      yes ? (codex ? '批准并交给 Codex' : '确认批准') : '确认搁置',
+      yes ? (codex ? escape(agentLabel('批准并交给')) : '确认批准') : '确认搁置',
       async () => {
         const result = await api('decide', payload)
         for (const id of ids) delete drafts.groups[id]
@@ -442,6 +540,8 @@ function review() {
   }
   $('#approve').onclick = () => decide('approve')
   $('#reject').onclick = () => decide('reject')
+  for (const b of app.querySelectorAll('[data-decision]'))
+    b.onclick = () => decide(b.dataset.decision, b.dataset.id)
 }
 async function showBatch(id, updated) {
   const b = updated || (await api('batch/' + id))

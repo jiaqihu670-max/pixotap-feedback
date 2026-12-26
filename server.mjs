@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { timingSafeEqual } from 'node:crypto'
 import { Store } from './lib/store.mjs'
 import { check } from './lib/plan.mjs'
+import { integrationKit } from './lib/kit.mjs'
 
 const assets = new Map(
   [
@@ -15,11 +16,16 @@ const assets = new Map(
     ['/player.js', 'text/javascript'],
     ['/pixotap.js', 'text/javascript'],
     ['/pixotap.png', 'image/png'],
-  ].map(([path, type]) => [
+    // Public integration material only. Never serve arbitrary repository paths.
+    ['/connect.md', 'text/plain', 'docs/CONNECT.md'],
+    ['/docs/API.md', 'text/plain', 'docs/API.md'],
+    ['/docs/RUNNER.md', 'text/plain', 'docs/RUNNER.md'],
+    ['/native/PixoTapFeedback.swift', 'text/plain', 'native/PixoTapFeedback.swift'],
+  ].map(([path, type, source]) => [
     path,
     {
       type: type === 'image/png' ? type : type + '; charset=utf-8',
-      data: readFileSync(new URL('./web' + (path === '/' ? '/index.html' : path), import.meta.url)),
+      data: readFileSync(new URL(source || './web' + (path === '/' ? '/index.html' : path), import.meta.url)),
     },
   ]),
 )
@@ -64,6 +70,7 @@ export function service({
   adminToken,
   runnerToken,
   codex = null,
+  requireApproval = false,
   allowed = [],
   delay = demo ? 10000 : 60000,
   rate = 40,
@@ -85,7 +92,8 @@ export function service({
   check(Number.isInteger(delay) && delay >= 1000 && delay <= 86400000, 'Invalid batch interval')
   const origins = new Set(allowed.map(originFor))
   const store = new Store(dir, { demo, delay, runner: !!runnerToken })
-  if (codex) store.toggle(false)
+  const manual = Boolean(codex || requireApproval)
+  if (manual) store.toggle(false)
   const clients = new Map()
   const reset = setInterval(() => clients.clear(), 60000).unref()
   const timer = setInterval(() => {
@@ -120,6 +128,14 @@ export function service({
           403,
         )
       const same = !origin || origin === (local ? 'http://' + req.headers.host : base)
+      if (method === 'GET' && path === '/feedback-kit.tar.gz') {
+        const kit = integrationKit()
+        res.writeHead(200, {
+          'Content-Type': 'application/gzip',
+          'Content-Disposition': 'attachment; filename="pixotap-feedback-kit.tar.gz"',
+        })
+        return res.end(kit)
+      }
       if (method === 'GET' && assets.has(path)) {
         const { type, data } = assets.get(path)
         if (path.startsWith('/pixotap.')) res.setHeader('Access-Control-Allow-Origin', '*')
@@ -146,7 +162,7 @@ export function service({
       }
       check(same, 'Cross-origin request denied', 403)
       if (path === '/api/config' && method === 'GET')
-        return json({ demo, login: !!adminToken, url: base, codex })
+        return json({ demo, login: !!adminToken, url: base, codex, requireApproval: manual })
       if (path.startsWith('/api/runner/')) {
         check(matches(req, runnerToken), 'Runner access denied', 401)
         check(method === 'POST', 'POST only', 405)
@@ -179,7 +195,7 @@ export function service({
       const body = await readBody(req)
       if (path === '/api/admin/decide') return json({ id: store.decide(body) })
       if (path === '/api/admin/mode') {
-        check(!codex || body.automatic === false, 'Codex 模式仅执行作者明确批准的方案', 409)
+        check(!manual || body.automatic === false, '此服务仅执行作者明确批准的方案', 409)
         check(body.automatic !== true || body.confirm === 'auto', 'Confirm automation explicitly')
         store.toggle(body.automatic, body.runner)
       } else if (path === '/api/admin/retry') store.retry(body.id, !codex)
@@ -212,6 +228,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
           publicUrl: env.PIXOTAP_URL,
           adminToken: env.PIXOTAP_ADMIN_TOKEN,
           runnerToken: env.PIXOTAP_RUNNER_TOKEN,
+          requireApproval: env.PIXOTAP_REQUIRE_APPROVAL === '1',
           allowed: (env.PIXOTAP_ORIGINS || '')
             .split(',')
             .map((s) => s.trim())

@@ -1,6 +1,6 @@
 {
   "name": "pixotap-feedback",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "From annotated product feedback to an approved coding-agent brief.",
   "private": true,
   "type": "module",
@@ -12,6 +12,7 @@
     "start": "node server.mjs",
     "demo": "node server.mjs --demo",
     "codex": "node codex.mjs",
+    "connect": "node connect.mjs",
     "test": "node --test test/*.test.mjs",
     "runner": "node runner.mjs"
   }

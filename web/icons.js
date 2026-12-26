@@ -1,4 +1,6 @@
 const paths = {
+  spark:
+    '<path d="M10 3c.9 6.5 2.5 8.1 9 9-6.5.9-8.1 2.5-9 9-.9-6.5-2.5-8.1-9-9 6.5-.9 8.1-2.5 9-9Z"/><path d="M19 2v6m-3-3h6"/>',
   play: '<path d="M6 4.7A1.7 1.7 0 0 1 8.6 3.3l12 7.3a1.7 1.7 0 0 1 0 2.8l-12 7.3A1.7 1.7 0 0 1 6 19.3Z" fill="currentColor" stroke="none"/>',
   pause: '<path stroke-width="4.5" d="M8 5v14M16 5v14"/>',
   next: '<path d="M5 5v14l11-7Z" fill="currentColor"/><path stroke-width="3" d="M19 5v14"/>',

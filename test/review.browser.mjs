@@ -19,11 +19,13 @@ let instance,
   port = 0
 
 // Reuse the ephemeral port and database to keep confirmation dialogs open across restarts.
-async function restart({ runner = false, demo = false, adminToken } = {}) {
+async function restart({ runner = false, demo = false, adminToken, codex, requireApproval = false } = {}) {
   if (instance) await new Promise((resolve) => instance.server.close(resolve))
   instance = service({
-    dir: join(root, demo ? 'demo' : adminToken ? 'auth' : 'real'),
+    dir: join(root, codex ? 'agent' : demo ? 'demo' : adminToken ? 'auth' : 'real'),
     demo,
+    codex,
+    requireApproval,
     runnerToken: runner ? randomUUID() : undefined,
     adminToken,
   })
@@ -66,6 +68,61 @@ async function edit(i, text) {
 async function approve() {
   await click('#approve')
   await click('#agree')
+}
+
+async function summaryAndDecisions() {
+  // Exercise approval-only mode without starting a worker or touching a repository.
+  await restart({
+    runner: true,
+    codex: {
+      agentLabel: '编程助手',
+      project: 'Example',
+      files: ['player.css'],
+      mode: 'branch',
+      base: 'main',
+    },
+  })
+  submit('play', '放大播放按钮')
+  submit('seek', '进度条太浅了')
+  submit('play', '播放按钮太小了')
+  submit('cover', '隐藏封面')
+  await openReview(390)
+  await locate('#review-summary p').waitFor()
+  assert.match(await locate('#review-summary p').innerText(), /4 份反馈.*3 项方案/)
+  assert.match(await locate('.summary-topics span').first().innerText(), /2 份.*play/)
+  assert.match(await locate('.review p').innerText(), /编程助手/)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await click('#review-summary summary')
+  await page.reload()
+  await locate('#review-summary summary').waitFor()
+  assert.equal(await page.evaluate(() => localStorage.getItem('pt-hide-summary')), 'true')
+  assert.equal(await locate('#review-summary p').isVisible(), false)
+  await item(0).locator('.originals summary').click()
+  assert.equal(await item(0).locator('.originals li:visible').count(), 2)
+  const [first, second, last] = state().pending
+  assert.deepEqual(await selection(), [true, true, true])
+  await item(0).locator('[data-decision=approve]').click()
+  assert.equal(await locate('#agree').innerText(), '批准并交给编程助手')
+  await click('#agree')
+  await locate('dialog').getByText('等待编程助手', { exact: true }).waitFor()
+  assert.deepEqual(payloads.at(-1).ids, [first.id])
+  assert.deepEqual(
+    state().pending.map((g) => g.id),
+    [second.id, last.id],
+  )
+  await click('dialog .plain')
+  await item(1).locator('[data-decision=reject]').click()
+  await click('#agree')
+  await page.waitForFunction(() => document.querySelectorAll('#app .proposal').length === 1)
+  assert.deepEqual(payloads.at(-1).ids, [last.id])
+  assert.deepEqual(
+    state().pending.map((g) => g.id),
+    [second.id],
+  )
+  assert.equal(await locate('#review-summary p').isVisible(), false)
+  await click('#review-summary summary')
+  assert.match(await locate('#review-summary p').innerText(), /1 份反馈.*1 项方案/)
+  console.log('PASS grouped summary, hidden preference, original notes, individual approval and deferral')
 }
 
 async function widgetPositions() {
@@ -127,6 +184,39 @@ try {
   await click('[data-tab=history]')
   await click('[data-tab=pending]')
   await click('nav a[href="#install"]')
+  await locate('#copy-prompt').waitFor()
+  assert.equal(await locate('pre').count(), 0)
+  const prompt = await locate('#prompt').textContent()
+  assert.ok(prompt.includes(origin() + '/connect.md'))
+  assert.ok(prompt.includes('只有我点批准后'))
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text) => {
+          window.copiedPrompt = text
+        },
+      },
+    }),
+  )
+  await click('#copy-prompt')
+  await page.waitForFunction(() => window.copiedPrompt)
+  assert.equal(await page.evaluate(() => window.copiedPrompt), prompt)
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => {
+      throw Error('denied')
+    }
+  })
+  await click('#copy-prompt')
+  assert.equal(await locate('dialog textarea').inputValue(), prompt)
+  await click('dialog .plain')
+  await page.evaluate(() => delete navigator.clipboard)
+  await click('a[href="#install/manual"]')
+  await locate('.guide').waitFor()
+  assert.match(await locate('.guide').innerText(), /data-pixotap-trigger/)
+  await click('.install-switch a[href="#install"]')
+  await locate('#copy-prompt').waitFor()
+  console.log('PASS copyable AI prompt, clipboard fallback and optional manual integration')
   await click('nav a[href="#review"]')
   await page.reload()
   await locate('#approve').waitFor()
@@ -249,17 +339,20 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   console.log('PASS mobile initial empty first selection, edit/restore, demo apply')
   const auth = randomUUID()
-  await restart({ adminToken: auth })
+  await restart({ adminToken: auth, runner: true, requireApproval: true })
   submit('play', '放大播放按钮')
   await openReview()
   await locate('input[name=key]').fill(auth)
   await click('.login button')
   await locate('#approve').waitFor()
+  assert.equal(await locate('#mode, [data-tab=upcoming]').count(), 0)
+  assert.match(await locate('.review p').innerText(), /只有你批准的方案/)
   await edit(0, '退出清理测试')
   await click('#exit')
   await locate('input[name=key]').waitFor()
   assert.equal(await page.evaluate(() => sessionStorage.getItem('pt-review-v1')), null)
-  console.log('PASS sign out clears drafts')
+  console.log('PASS approval-only hosted service hides automation, sign out clears drafts')
+  await summaryAndDecisions()
   await widgetPositions()
   assert.deepEqual(errors, [])
 } finally {

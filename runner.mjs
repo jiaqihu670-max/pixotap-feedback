@@ -76,7 +76,7 @@ export function validate(config) {
       config.files.every(
         (file) =>
           typeof file === 'string' &&
-          /^(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.(?:css|scss|html|jsx?|tsx?|vue|svelte|swift|kt|dart)$/.test(
+          /^(?:[\p{L}\p{N}_-][\p{L}\p{N}\p{M}_. -]*\/)*[\p{L}\p{N}_-][\p{L}\p{N}\p{M}_. -]*\.(?:css|scss|html|jsx?|tsx?|vue|svelte|swift|kt|dart)$/u.test(
             file,
           ),
       ),
