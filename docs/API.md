@@ -39,7 +39,7 @@ Generate each secret separately, for example with `node -p "require('node:crypto
 - Expose only the necessary endpoints. The public assets for embedding are `/pixotap.js` and `/pixotap.png`. Capture uses `POST` and CORS preflight `OPTIONS` on `/api/feedback`. Limit access to the dashboard and runner endpoints at your proxy.
 - Browser origin checks do not authenticate a caller. Native clients can send reports without an Origin header. Add edge rate limits and abuse filtering for public apps. The built-in limit is 40 submissions per minute per socket IP. Behind a proxy, requests can share that IP.
 - The service stores reports, decisions and briefs until you remove the data. Define retention and user disclosure before rollout. Back up the data directory with the service stopped or with SQLite-aware tools. Do not publish feedback, databases or customer screenshots in GitHub issues.
-- Use one persistent process. Large inboxes require additional pagination and capacity planning. The dashboard shows the latest 100 decisions. Brief files remain on disk.
+- Use one persistent process. Large inboxes require additional pagination and capacity planning. The dashboard shows the latest 100 decisions plus older ready, running and failed jobs. Brief files remain on disk.
 
 ## Web integration
 
@@ -59,7 +59,8 @@ The widget is a classic script. It uses Shadow DOM and pointer events, without a
 | `data-page` | Static page label. Without one the widget uses the pathname, omits the query and fragment, and replaces some dynamic segments with `:id`. Use an explicit value on personal or private routes. |
 | `data-version` | App version, e.g. `1.4.0`. |
 | `data-locale` | `zh-CN` or `en`. The widget otherwise follows the document language, then browser language. |
-| `data-position` | `left` for the bottom left. The default is bottom right. |
+| `data-position` | `manual` hides the floating button. Floating options are `top-left`, `top-right`, `bottom-left` (also `left`) and `bottom-right` (default). |
+| `data-pixotap-trigger` | Attribute on any host button to open selection, including dynamically inserted controls. Use a native button with an accessible label. The script only needs to load once. |
 | `data-pixotap` | Put this attribute on a control, e.g. `data-pixotap="player.play"`. It takes priority over the generated tag-name and sibling-position path. |
 | `data-pixotap-private` | On a container, replaces the locator for selections centered inside it with `area`. The coordinates, page and user's own text are still sent. |
 

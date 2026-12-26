@@ -118,7 +118,7 @@ nav a,
 }
 #brand img {
   margin-right: 6px;
-  border-radius: 9px;
+  object-fit: contain;
 }
 #brand span {
   color: #83837d;
@@ -636,6 +636,14 @@ h3 {
   color: #454540;
   white-space: pre-wrap;
 }
+.review-hint {
+  margin-top: 12px;
+  background: #fff5e0;
+  color: #754d11;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
 .edit {
   display: inline-flex;
   color: var(--sub);
@@ -814,6 +822,21 @@ dialog .change {
   gap: 10px;
   margin-top: 26px;
   flex-wrap: wrap;
+}
+.task-state {
+  color: var(--green);
+  padding: 12px 0;
+  font-size: 14px;
+}
+.result,
+.explain {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .review .preview {
+    display: inline-flex;
+    margin-top: 14px;
+  }
 }
 textarea,
 .login input {

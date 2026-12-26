@@ -40,7 +40,8 @@ function command(argv, cwd, input, config) {
       cwd,
       env,
       shell: false,
-      stdio: ['pipe', 'inherit', 'inherit'],
+      // The interactive launcher must not echo raw user comments or agent output to a terminal.
+      stdio: config.quiet ? ['pipe', 'ignore', 'ignore'] : ['pipe', 'inherit', 'inherit'],
       timeout: (config.timeoutSeconds || 900) * 1000,
       killSignal: 'SIGKILL',
     })
@@ -48,7 +49,11 @@ function command(argv, cwd, input, config) {
       if (err.code !== 'EPIPE') reject(err)
     })
     child.once('error', reject)
-    child.once('close', (code) => (code === 0 ? resolve() : reject(new Error('Command did not pass'))))
+    child.once('close', (code, signal) => {
+      if (code === 0) return resolve()
+      const stage = input ? 'agent' : 'test'
+      reject(new Error('Command did not pass: ' + stage + ' ' + (signal || code)))
+    })
     child.stdin.end(input)
   })
 }
@@ -194,9 +199,16 @@ export async function runOnce(config, token) {
     result = await execute(config, job)
   } catch (err) {
     console.error('Job failed:', job.id, err.message)
+    const issue = err.message
     result = {
       status: 'failed',
-      result: 'Check runner logs, base branch, allowed files and tests before retrying.',
+      result: issue.startsWith('No allowed files changed')
+        ? '允许修改的文件没有变化。请检查方案是否已实现，或补充控件和预期效果。'
+        : issue.startsWith('Command did not pass: test')
+          ? '项目测试未通过，未更新本地分支。请核对测试命令和改动范围。'
+          : issue.startsWith('Command did not pass: agent')
+            ? '编程助手未正常完成。请检查登录状态、网络和运行时限。'
+            : '请检查工作副本、分支和文件范围。重新排队前先确认本批次是否已经落地。',
     }
   }
   await request('complete', { id: job.id, lease: job.lease, ...result })

@@ -11,6 +11,7 @@ const assets = new Map(
     ['/', 'text/html'],
     ['/app.css', 'text/css'],
     ['/app.js', 'text/javascript'],
+    ['/icons.js', 'text/javascript'],
     ['/player.js', 'text/javascript'],
     ['/pixotap.js', 'text/javascript'],
     ['/pixotap.png', 'image/png'],
@@ -62,11 +63,13 @@ export function service({
   publicUrl,
   adminToken,
   runnerToken,
+  codex = null,
   allowed = [],
   delay = demo ? 10000 : 60000,
   rate = 40,
 } = {}) {
   const local = host === '127.0.0.1' && !publicUrl
+  check(!codex || (local && !demo && !!runnerToken), 'The built-in Codex worker is local only')
   check(
     local || (publicUrl && adminToken && !demo),
     'Network mode needs PIXOTAP_URL and PIXOTAP_ADMIN_TOKEN. The demo is local only.',
@@ -82,6 +85,7 @@ export function service({
   check(Number.isInteger(delay) && delay >= 1000 && delay <= 86400000, 'Invalid batch interval')
   const origins = new Set(allowed.map(originFor))
   const store = new Store(dir, { demo, delay, runner: !!runnerToken })
+  if (codex) store.toggle(false)
   const clients = new Map()
   const reset = setInterval(() => clients.clear(), 60000).unref()
   const timer = setInterval(() => {
@@ -141,7 +145,8 @@ export function service({
         return json(store.submit(await readBody(req)), 201)
       }
       check(same, 'Cross-origin request denied', 403)
-      if (path === '/api/config' && method === 'GET') return json({ demo, login: !!adminToken, url: base })
+      if (path === '/api/config' && method === 'GET')
+        return json({ demo, login: !!adminToken, url: base, codex })
       if (path.startsWith('/api/runner/')) {
         check(matches(req, runnerToken), 'Runner access denied', 401)
         check(method === 'POST', 'POST only', 405)
@@ -174,9 +179,10 @@ export function service({
       const body = await readBody(req)
       if (path === '/api/admin/decide') return json({ id: store.decide(body) })
       if (path === '/api/admin/mode') {
+        check(!codex || body.automatic === false, 'Codex 模式仅执行作者明确批准的方案', 409)
         check(body.automatic !== true || body.confirm === 'auto', 'Confirm automation explicitly')
-        store.toggle(body.automatic)
-      } else if (path === '/api/admin/retry') store.retry(body.id)
+        store.toggle(body.automatic, body.runner)
+      } else if (path === '/api/admin/retry') store.retry(body.id, !codex)
       else if (demo && path === '/api/admin/reset-player') store.set('player', {})
       else check(false, 'Not found', 404)
       return json({ ok: true })

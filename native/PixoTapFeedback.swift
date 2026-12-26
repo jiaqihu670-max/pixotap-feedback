@@ -17,26 +17,53 @@ public extension View {
     }
 
     /// Apply once to a full-window root view. Pass the service origin, excluding /api/feedback.
+    /// Set isPresented from any button. Hide the floating button when using a custom entry point.
     func pixoTapFeedback(baseURL: URL, page: String, version: String = "1.0",
-                         icon: Image = Image("pixotap")) -> some View {
+                         icon: Image = Image("pixotap"), isPresented: Binding<Bool>? = nil,
+                         showsFloatingButton: Bool = true) -> some View {
         overlayPreferenceValue(PixoTargets.self) { anchors in
             GeometryReader { proxy in
                 PixoLayer(baseURL: baseURL, page: page, version: version, icon: icon, size: proxy.size,
-                          targets: anchors.mapValues { proxy[$0] })
+                          targets: anchors.mapValues { proxy[$0] }, presentation: isPresented,
+                          showsFloatingButton: showsFloatingButton)
                     .id(page)
             }
         }
     }
 }
 
-private struct PixoNote: Codable {
+/// Place in a toolbar or anywhere in the view hierarchy using the root modifier's binding.
+public struct PixoTapFeedbackButton: View {
+    @Binding private var isPresented: Bool
+    @Environment(\.locale) private var locale
+    private let size: CGFloat
+    private let icon: Image
+
+    public init(isPresented: Binding<Bool>, size: CGFloat = 24, icon: Image = Image("pixotap")) {
+        _isPresented = isPresented
+        self.size = size
+        self.icon = icon
+    }
+
+    public var body: some View {
+        Button { isPresented = true } label: {
+            icon.renderingMode(.original).resizable().scaledToFit()
+                .frame(width: size, height: size)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("PixoTap · " + (locale.language.languageCode?.identifier == "zh" ? "提交反馈" : "Give feedback"))
+        .disabled(isPresented)
+    }
+}
+
+private struct PixoNote: Codable, Equatable {
     let target: String
     let rect: [Double]
     let text: String
 }
 
-private struct PixoReport: Codable {
-    struct Viewport: Codable {
+private struct PixoReport: Codable, Equatable {
+    struct Viewport: Codable, Equatable {
         let width: Double
         let height: Double
     }
@@ -47,6 +74,64 @@ private struct PixoReport: Codable {
     let notes: [PixoNote]
 }
 
+private struct PixoDraft {
+    var notes: [PixoNote] = []
+    var selection: PixoNote?
+    var message = ""
+    var viewport = CGSize.zero
+    var redrawing = false
+    private var lastReport: PixoReport?
+
+    var text: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var current: PixoNote? {
+        guard let selection, !text.isEmpty, text.utf16.count <= 1200 else { return nil }
+        return PixoNote(target: selection.target, rect: selection.rect, text: text)
+    }
+
+    // A report carries one viewport. Keep it from the first selection, even while a keyboard is visible.
+    func matchesViewport(_ size: CGSize) -> Bool {
+        abs(size.width - viewport.width) < 1 && abs(size.height - viewport.height) < 1
+    }
+
+    func canSelect(in size: CGSize) -> Bool {
+        notes.isEmpty || matchesViewport(size)
+    }
+
+    mutating func select(_ note: PixoNote, in size: CGSize) {
+        guard canSelect(in: size) else { return }
+        if notes.isEmpty { viewport = size }
+        selection = note
+        redrawing = false
+    }
+
+    mutating func another() {
+        guard notes.count < 7, let current else { return }
+        notes.append(current)
+        message = ""
+        selection = nil
+    }
+
+    mutating func editLast() {
+        guard selection == nil, let last = notes.popLast() else { return }
+        selection = last
+        message = last.text
+    }
+
+    mutating func report(page: String, version: String) -> PixoReport? {
+        guard !redrawing, selection == nil || current != nil else { return nil }
+        let items = notes + (current.map { [$0] } ?? [])
+        guard !items.isEmpty else { return nil }
+        let dimensions = PixoReport.Viewport(width: viewport.width, height: viewport.height)
+        // A retry can come from the editor or from the selection bar.
+        if let lastReport, lastReport.page == page, lastReport.version == version,
+           lastReport.viewport == dimensions, lastReport.notes == items { return lastReport }
+        let report = PixoReport(id: UUID().uuidString, page: page, version: version,
+                                viewport: dimensions, notes: items)
+        lastReport = report
+        return report
+    }
+}
+
 private struct PixoLayer: View {
     let baseURL: URL
     let page: String
@@ -54,64 +139,56 @@ private struct PixoLayer: View {
     let icon: Image
     let size: CGSize
     let targets: [String: CGRect]
+    let presentation: Binding<Bool>?
+    let showsFloatingButton: Bool
 
     @Environment(\.locale) private var locale
-    @State private var capturing = false
+    @State private var localPresentation = false
     @State private var sending = false
     @State private var sent = false
-    @State private var draft = ""
+    @State private var draft = PixoDraft()
     @State private var failure = false
-    @State private var reportID = UUID().uuidString
-    @State private var notes: [PixoNote] = []
-    @State private var selection: PixoNote?
-    @State private var viewport = CGSize.zero
     @GestureState private var dragging: CGRect?
 
     private func t(_ zh: String, _ en: String) -> String {
         locale.language.languageCode?.identifier == "zh" ? zh : en
     }
-    private var text: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var presented: Binding<Bool> { presentation ?? $localPresentation }
+    private var choosing: Bool {
+        !sending && (draft.selection == nil || draft.redrawing) && draft.canSelect(in: size)
+    }
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            if capturing {
+            if presented.wrappedValue {
                 Color.black.opacity(0.21)
                     .contentShape(Rectangle())
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .updating($dragging) { value, state, _ in
-                                if selection == nil { state = box(value) }
+                                if choosing { state = box(value) }
                             }
                             .onEnded { value in
-                                if selection == nil { choose(value) }
+                                if choosing { choose(value) }
                             }
                     )
-                ForEach(notes.indices, id: \.self) { index in
-                    highlight(rectangle(notes[index]), number: index + 1)
+                if draft.matchesViewport(size) {
+                    ForEach(Array(draft.notes.enumerated()), id: \.offset) { index, note in
+                        highlight(rectangle(note), number: index + 1)
+                    }
+                    if let selection = draft.selection, !draft.redrawing {
+                        highlight(rectangle(selection), number: draft.notes.count + 1)
+                    }
                 }
-                if let selection {
-                    highlight(rectangle(selection), number: notes.count + 1)
+                if let selection = draft.selection, !draft.redrawing {
                     composer
                         .frame(maxWidth: 355)
                         .padding(12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity,
                                alignment: rectangle(selection).midY > size.height / 2 ? .top : .bottom)
                 } else {
-                    if let dragging { highlight(dragging, number: notes.count + 1) }
-                    if dragging == nil {
-                        HStack {
-                            Text(t("拖动框选或点选控件", "Drag or tap a control"))
-                                .font(.subheadline)
-                            if !notes.isEmpty {
-                                Button(t("撤回", "Undo")) { notes.removeLast() }
-                            }
-                            Button(t("取消", "Cancel")) { reset() }
-                        }
-                        .padding(12)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-                        .padding(10)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    }
+                    if let dragging { highlight(dragging, number: draft.notes.count + 1) }
+                    else { selectionBar }
                 }
             } else {
                 HStack {
@@ -120,24 +197,21 @@ private struct PixoLayer: View {
                             .padding(10)
                             .background(.regularMaterial, in: Capsule())
                     }
-                    Button {
-                        sent = false
-                        viewport = size
-                        capturing = true
-                    } label: {
-                        icon.resizable().scaledToFit()
-                            .frame(width: 46, height: 46)
-                            .padding(5)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 18))
+                    if showsFloatingButton {
+                        PixoTapFeedbackButton(isPresented: presented, size: 46, icon: icon)
+                            .buttonStyle(.plain)
                             .shadow(color: .black.opacity(0.18), radius: 9, y: 3)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("PixoTap · " + t("提交反馈", "Give feedback"))
                 }
                 .padding(18)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .bottomTrailing)
+        .allowsHitTesting(presented.wrappedValue || showsFloatingButton)
+        .onChange(of: presented.wrappedValue) { _, active in
+            if active { sent = false }
+            else if !sending { clearDraft() }
+        }
         .task(id: sent) {
             guard sent else { return }
             try? await Task.sleep(for: .seconds(3))
@@ -145,47 +219,87 @@ private struct PixoLayer: View {
         }
     }
 
+    private var selectionBar: some View {
+        VStack(spacing: 8) {
+            if draft.canSelect(in: size) {
+                Text(t("拖动框选或点选控件", "Drag or tap a control"))
+                    .font(.subheadline)
+            } else {
+                Text(t("窗口尺寸已变，恢复原尺寸后可继续框选。", "Restore the original window size to mark another area."))
+                    .font(.subheadline)
+            }
+            deliveryError
+            HStack {
+                if draft.redrawing {
+                    Button(t("返回编辑", "Back to editor")) { draft.redrawing = false }
+                } else {
+                    Button(t("取消", "Cancel")) { reset() }
+                    if !draft.notes.isEmpty {
+                        Button(t("修改上一条", "Edit last")) { draft.editLast() }
+                        sendButton
+                    }
+                }
+            }
+        }
+        .disabled(sending)
+        .padding(12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder private var deliveryError: some View {
+        if failure {
+            Text(t("送达未确认，请重试。", "Could not confirm delivery. Please retry."))
+                .font(.caption).foregroundStyle(.red)
+        }
+    }
+
+    private var sendButton: some View {
+        let count = draft.notes.count + (draft.selection == nil ? 0 : 1)
+        return Button(sending ? t("发送中", "Sending") : t("发送", "Send") + " (\(count))") {
+            guard !sending, let report = draft.report(page: page, version: version) else { return }
+            failure = false
+            sending = true
+            Task { await send(report) }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(sending || (draft.selection != nil && draft.current == nil))
+    }
+
     private var composer: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(t("有什么建议？", "What could be better?")).font(.headline)
                 Spacer()
-                Button(t("取消", "Cancel")) { reset() }
+                if !draft.notes.isEmpty && draft.text.isEmpty {
+                    Button(t("返回", "Back")) { draft.selection = nil; failure = false }
+                } else {
+                    Button(t("取消", "Cancel")) { reset() }
+                }
             }
-            TextField(t("希望怎么改？", "Describe your suggestion"), text: $draft, axis: .vertical)
+            TextField(t("希望怎么改？", "Describe your suggestion"), text: $draft.message, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(2...4)
-                .onChange(of: draft) { _, _ in reportID = UUID().uuidString }
+                .onChange(of: draft.message) { _, _ in failure = false }
             Text(t("只发送留言、页面标识、版本和框选位置，不含截图。", "Sends notes, page, version and geometry. No screenshot."))
                 .font(.caption)
-            if failure {
-                Text(t("送达未确认，请重试。", "Could not confirm delivery. Please retry."))
-                    .font(.caption).foregroundStyle(.red)
-            }
-            if text.utf16.count > 1200 {
+            deliveryError
+            if draft.text.utf16.count > 1200 {
                 Text(t("最多 1200 个字符。", "Limit your message to 1200 characters."))
                     .font(.caption).foregroundStyle(.red)
             }
             HStack {
-                Button(t("重选", "Redraw")) { selection = nil; failure = false }
+                Button(t("重选", "Redraw")) { draft.redrawing = true; failure = false }
                 Spacer()
-                if notes.count < 7 {
+                if draft.notes.count < 7 {
                     Button(t("再框一处", "Another")) {
-                        guard let item = currentNote else { return }
-                        notes.append(item)
-                        draft = ""
-                        selection = nil
+                        draft.another()
                         failure = false
                     }
-                    .disabled(currentNote == nil)
+                    .disabled(draft.current == nil)
                 }
-                Button(sending ? t("发送中", "Sending") : t("发送", "Send") + " (\(notes.count + 1))") {
-                    guard let item = currentNote, !sending else { return }
-                    sending = true
-                    Task { await send(item) }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(currentNote == nil)
+                sendButton
             }
         }
         .padding()
@@ -193,18 +307,14 @@ private struct PixoLayer: View {
         .disabled(sending)
     }
 
-    private var currentNote: PixoNote? {
-        guard let selection, !text.isEmpty, text.utf16.count <= 1200 else { return nil }
-        return PixoNote(target: selection.target, rect: selection.rect, text: text)
+    private func clearDraft() {
+        draft = PixoDraft()
+        failure = false
     }
 
     private func reset() {
-        notes = []
-        draft = ""
-        failure = false
-        capturing = false
-        selection = nil
-        reportID = UUID().uuidString
+        clearDraft()
+        presented.wrappedValue = false
     }
 
     private func box(_ gesture: DragGesture.Value) -> CGRect {
@@ -224,8 +334,8 @@ private struct PixoLayer: View {
         frame = frame.insetBy(dx: frame.width < 2 ? -2 : 0, dy: frame.height < 2 ? -2 : 0).intersection(bounds)
         guard !frame.isEmpty, size.width > 0, size.height > 0 else { return }
         let rect = [frame.minX / size.width, frame.minY / size.height, frame.width / size.width, frame.height / size.height]
-        selection = PixoNote(target: target?.key ?? "area", rect: rect.map { Double($0) }, text: "")
-        reportID = UUID().uuidString
+        draft.select(PixoNote(target: target?.key ?? "area", rect: rect.map { Double($0) }, text: ""), in: size)
+        failure = false
     }
 
     private func rectangle(_ note: PixoNote) -> CGRect {
@@ -246,11 +356,8 @@ private struct PixoLayer: View {
             .allowsHitTesting(false)
     }
 
-    private func send(_ item: PixoNote) async {
+    private func send(_ report: PixoReport) async {
         defer { sending = false }
-        let report = PixoReport(id: reportID, page: page, version: version,
-                                viewport: .init(width: viewport.width, height: viewport.height),
-                                notes: notes + [item])
         var request = URLRequest(url: baseURL.appending(path: "api/feedback"), timeoutInterval: 12)
         request.httpMethod = "POST"
         request.httpShouldHandleCookies = false

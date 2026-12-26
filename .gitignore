@@ -1,5 +1,6 @@
 .data/
 .demo/
+.codex-local/
 .env*
 *.sqlite*
 *.db*

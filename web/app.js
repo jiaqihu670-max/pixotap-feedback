@@ -1,28 +1,5 @@
 import { player } from './player.js'
-const paths = {
-  play: '<path d="M6 4.7A1.7 1.7 0 0 1 8.6 3.3l12 7.3a1.7 1.7 0 0 1 0 2.8l-12 7.3A1.7 1.7 0 0 1 6 19.3Z" fill="currentColor" stroke="none"/>',
-  pause: '<path stroke-width="4.5" d="M8 5v14M16 5v14"/>',
-  next: '<path d="M5 5v14l11-7Z" fill="currentColor"/><path stroke-width="3" d="M19 5v14"/>',
-  prev: '<path d="M19 5v14L8 12Z" fill="currentColor"/><path stroke-width="3" d="M5 5v14"/>',
-  repeat: '<path d="m16 2 3 3-3 3M4 11v-1q0-5 5-5h10m-11 17-3-3 3-3m12-3v1q0 5-5 5H5"/>',
-  shuffle: '<path d="m17 2 4 4-4 4M3 6h2q3 0 5 4m-7 8h2c6 0 8-12 13-12h3m-8 9q2 3 5 3h3m-4-4 4 4-4 4"/>',
-  heart:
-    '<path d="M20.5 5.5a5.4 5.4 0 0 0-7.7 0L12 6.4l-.8-.9a5.45 5.45 0 0 0-7.7 7.7L12 21l8.5-7.8a5.45 5.45 0 0 0 0-7.7Z"/>',
-  select: '<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m4-9 9 3-4 2-2 4Z"/>',
-  code: '<path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/>',
-  check: '<path d="m4 12 5 5L20 6"/>',
-  box: '<path d="M3 13 6 4h12l3 9v6H3ZM3 13h5l2 3h4l2-3h5"/>',
-  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
-  edit: '<path d="m15 5 4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1Z"/>',
-  copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/>',
-  bolt: '<path d="M13 2 3 14h8l-1 8 11-13h-9Z"/>',
-  download: '<path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/>',
-  undo: '<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',
-  down: '<path d="m6 9 6 6 6-6"/>',
-}
-const icon = (id, size = 18) =>
-  `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[id]}</svg>`
+import { icon } from './icons.js'
 const $ = (s) => document.querySelector(s)
 const app = $('#app'),
   dialog = $('#dialog')
@@ -47,7 +24,50 @@ let state,
   loading = false,
   dirty = false,
   authorKey = sessionStorage.getItem('pt-author')
-const edits = new Map()
+// Keep only this tab's review choices, never a copy of the raw feedback.
+const draftKey = 'pt-review-v1'
+let drafts = { groups: {} }
+try {
+  const saved = JSON.parse(sessionStorage.getItem(draftKey))
+  if (saved?.groups) drafts = saved
+} catch {
+  sessionStorage.removeItem(draftKey)
+}
+function saveDrafts() {
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify(drafts))
+  } catch {
+    toast('草稿暂时只能保留在本页，请勿重新加载页面。')
+  }
+}
+function reconcileDrafts() {
+  const runnerChanged = drafts.runner !== undefined && drafts.runner !== state.runner
+  const groups = {}
+  for (const g of state.pending) {
+    // A control can receive a fresh group with the same id after the previous one was handled.
+    const prior = drafts.groups[g.id]
+    const old = prior && g.notes.some((n) => n.report === prior.report) ? prior : null
+    const version = JSON.stringify([g.notes.length, g.notes.at(-1).id, g.conflict, g.patch && g.change])
+    const changed = old && old.version !== version
+    groups[g.id] = {
+      report: g.notes[0].report,
+      version,
+      selected:
+        !runnerChanged &&
+        !changed &&
+        (old?.selected ?? (!drafts.seen && !drafts.runnerChanged && !g.conflict)),
+      edit: old?.edit,
+      updated: changed || old?.updated,
+    }
+  }
+  drafts = {
+    groups,
+    seen: drafts.seen || state.pending.length > 0,
+    runner: state.runner,
+    runnerChanged: runnerChanged || drafts.runnerChanged,
+  }
+  saveDrafts()
+}
 function toast(message) {
   clearTimeout(timer)
   $('#toast').textContent = message
@@ -71,6 +91,7 @@ const btn = (id, label, glyph = '', cls = 'btn') =>
   `<button id="${id}" class="${cls}">${glyph ? icon(glyph) : ''}${label}</button>`
 function modal(title, html) {
   if (dialog.open) dialog.close()
+  delete dialog.dataset.batch
   dialog.innerHTML = `<div class="dialog-top"><h2>${escape(title)}</h2><button class="plain" aria-label="关闭">${icon('close', 22)}</button></div>${html}`
   dialog.querySelector('.plain').onclick = () => dialog.close()
   dialog.showModal()
@@ -127,7 +148,6 @@ function route() {
   deck?.destroy()
   deck = null
   window.PixoTapFeedback?.destroy()
-  edits.clear()
   dirty = false
   const hash = location.hash.slice(1)
   view = ['install', 'review'].includes(hash) ? hash : config.demo ? 'demo' : 'review'
@@ -153,7 +173,7 @@ function demo() {
   deck = player($('.player'), icon, state.player)
   const sdk = document.createElement('script')
   sdk.dataset.page = '/player'
-  sdk.dataset.version = '0.1.0'
+  sdk.dataset.version = '0.2.0'
   sdk.src = '/pixotap.js'
   sdk.onload = () => {
     sdk.remove()
@@ -177,11 +197,17 @@ function install() {
     <h2><b>1</b>启动独立反馈服务</h2>
     <p>使用 Node.js 24 或更高版本，无需安装依赖。${config.demo ? '试用页使用独立数据库，正式接入请在另一个终端运行以下命令。' : '当前反馈服务已启动。'}</p>
     ${block('git clone https://github.com/jiaqihu670-max/pixotap-feedback.git\ncd pixotap-feedback\nnpm start')}
-    <h2><b>2</b>在页面中粘贴一行代码</h2><p>将它放在 &lt;/body&gt; 前。发布时换成自己的 HTTPS 地址，并在服务端配置允许提交的来源。</p>
+    <h2><b>2</b>把反馈入口放在你想要的位置</h2><p>直接在 &lt;/body&gt; 前放入这行代码，图标将悬浮在右下角。发布时换成自己的 HTTPS 地址，并在服务端配置允许提交的来源。</p>
     ${block(snippet)}
-    <p>可选：给重要控件加上稳定标识，方便把不同用户的意见归到一起。</p>${block('<button data-pixotap="play">播放</button>')}
-    <h2><b>3</b>审批并交给编程助手</h2>
-    <p>打开 <a href="${escape(code)}/#review">作者工作台</a>，核对改动并下载 Markdown。也可以配置独立运行器，让编程助手在 Git 工作副本中处理获批任务。</p>
+    <p>自定义位置时，改用下面这段。把按钮移到工具栏、侧边栏或菜单里。已有按钮只需加上 data-pixotap-trigger。脚本每页只加载一次。</p>
+    ${block('<button type="button" data-pixotap-trigger>\n  <img src="' + code + '/pixotap.png" width="36" height="36" alt="给开发者反馈">\n</button>\n<script defer src="' + code + '/pixotap.js" data-position="manual"></script>')}
+    <p><a href="${escape(code)}/pixotap.png" download="pixotap.png">下载透明图标</a> · SwiftUI 项目加入 PixoTapFeedback.swift 和名为 pixotap 的图片。在自定义位置放入按钮，将同一份状态传给根视图。</p>
+    ${block('@State private var showFeedback = false\n\n// 工具栏或页面任意位置\nPixoTapFeedbackButton(isPresented: $showFeedback, size: 28)\n\n// 页面根视图\nPlayerView().pixoTapFeedback(\n    baseURL: URL(string: "' + code + '")!, page: "/player",\n    isPresented: $showFeedback, showsFloatingButton: false\n)')}
+    <p>为重要控件加上稳定标识，方便把不同用户的意见归到一起。</p>${block('<button data-pixotap="play">播放</button>')}
+    <h2><b>3</b>审批后让 Codex 改代码</h2>
+    <p>本地先运行 <code>npm run codex</code> 体验独立播放器。接入自己的项目时，复制 examples/runner.json 为 runner.local.json，设置专用工作副本、基础分支、允许修改的文件和测试命令。每次只启动一个服务。</p>
+    ${block('npm run codex -- runner.local.json')}
+    <p>打开 <a href="${escape(code)}/#review">作者工作台</a>，核对项目和方案。批准后在「处理记录」查看结果。使用 npm start 的默认文件模式仍可下载 Markdown。</p>
     <a class="link" href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/main/README.zh-CN.md" rel="noreferrer" target="_blank">部署与自动化文档 ${icon('arrow')}</a></section>`
   for (const b of document.querySelectorAll('.copy'))
     b.onclick = () => copy(b.previousElementSibling.textContent)
@@ -212,38 +238,64 @@ function evidence(note) {
     <div><p>${escape(note.text)}</p><small>${escape(note.page)} · ${note.viewport.width} × ${note.viewport.height} · v${escape(note.version)} · ${when(note.created)}</small></div></li>`
 }
 function group(g, canEdit) {
+  const draft = canEdit && drafts.groups[g.id]
+  const change = draft?.edit || g.change
+  const hint = draft?.updated
+    ? draft.edit
+      ? '反馈已更新，草稿已保留。请核对原始建议，重新编辑或确认草稿后再批准。'
+      : '反馈已更新，请核对后重新勾选。'
+    : ''
   return `<article class="proposal">
-    <div class="row">${canEdit ? `<input type="checkbox" name="group" value="${g.id}" aria-label="选择此方案" checked>` : ''}
+    <div class="row">${canEdit ? `<input type="checkbox" name="group" value="${g.id}" aria-label="选择此方案" ${draft.selected ? 'checked' : ''}>` : ''}
     <h3>${escape(g.summary)}</h3><span class="tag">${g.reports} 份反馈</span></div>
     <div class="details">
-    <p class="change">${escape(g.change)}</p>
-    ${canEdit ? `<button class="edit link" data-id="${g.id}">${icon('edit', 14)} 编辑方案</button>` : ''}
-    ${config.demo && (g.patch || canEdit) ? `<small class="impact">${g.patch ? '演示可直接应用' : '仅生成任务文件'}</small>` : ''}
+    ${hint ? `<p class="review-hint">${hint}</p>` : ''}
+    <p class="change">${escape(change)}</p>
+    ${canEdit ? `<button class="edit link" data-id="${g.id}">${icon('edit', 14)} ${draft.updated && draft.edit ? '核对草稿' : '编辑方案'}</button>` : ''}
+    ${config.demo && (g.patch || canEdit) ? `<small class="impact">${g.patch && change === g.change ? '演示可直接应用' : '仅生成任务文件'}</small>` : ''}
     <details open><summary>${icon('down', 15)}原始建议 · ${g.notes.length}</summary><ul>${g.notes.map(evidence).join('')}</ul></details>
     </div></article>`
 }
 function historyRow(b) {
   return `<button class="history" data-batch="${b.id}"><div><strong>${escape(b.summary)}${b.count > 1 ? ' 等 ' + b.count + ' 项' : ''}</strong>
-  <small>${when(b.created)} · ${b.mode === 'auto' ? '自动处理' : '作者操作'}</small></div><span class="tag">${states[b.status]}</span>${icon('arrow')}</button>`
+  <small>${when(b.created)} · ${b.mode === 'auto' ? '自动处理' : '作者操作'}</small></div><span class="tag">${statusText(b.status)}</span>${icon('arrow')}</button>`
+}
+function statusText(status) {
+  if (config.codex && status === 'ready') return '等待 Codex'
+  if (config.codex && status === 'running') return 'Codex 正在修改和验证'
+  return states[status]
+}
+function previewLink(label) {
+  return `<a class="btn primary preview" target="_blank" rel="noopener noreferrer" href="${escape(config.codex.preview)}">${label} ${icon('arrow')}</a>`
 }
 function review() {
+  reconcileDrafts()
   const count = state.pending.length
   const tabs = [
     ['pending', '待审批', count],
-    ['upcoming', '自动队列', state.upcoming.length],
+    ...(config.codex ? [] : [['upcoming', '自动队列', state.upcoming.length]]),
     ['history', '处理记录', state.history.length],
   ]
   const list = state[tab]
-  const caption = state.automatic
-    ? '自动处理新反馈，未发送的任务可随时转回审批。'
-    : '新反馈会自动归并，只有你批准的方案才会交给编程助手。'
+  const codex = config.codex
+  const caption = codex
+    ? '批准后，Codex 会修改「' +
+      escape(codex.project) +
+      '」并运行测试。' +
+      (codex.mode === 'branch'
+        ? '通过后保存在独立本地分支。'
+        : '通过后更新本地 ' + escape(codex.base) + ' 分支。')
+    : state.automatic
+      ? '自动处理新反馈，未发送的任务可随时转回审批。'
+      : '新反馈会自动归并，只有你批准的方案才会交给编程助手。'
   const empty =
     tab === 'pending' ? '暂无待审批的建议' : tab === 'upcoming' ? '暂无排队中的新建议' : '暂无处理记录'
   app.innerHTML = `<section class="intro review"><div><h1>作者工作台</h1><p>${caption}</p></div>
-    <button id="mode" role="switch" aria-checked="${state.automatic}" class="btn ${state.automatic ? 'enabled' : ''}">${icon('bolt')}全自动 <i class="switch"></i></button></section>
+    ${codex ? (codex.preview ? previewLink('打开播放器') : '') : `<button id="mode" role="switch" aria-checked="${state.automatic}" class="btn ${state.automatic ? 'enabled' : ''}">${icon('bolt')}全自动 <i class="switch"></i></button>`}</section>
     <section class="card inbox">
     <div class="tabs">${tabs.map(([id, name, num]) => `<button data-tab="${id}" class="${tab === id ? 'active' : ''}">${name} <span>${num}</span></button>`).join('')}</div>
-    <div id="changed" hidden>收到新反馈，刷新后请重新核对方案。 ${btn('reload', '刷新', 'undo', 'link')}</div>
+    <div id="changed" hidden>反馈已更新，刷新后请重新核对方案。 ${btn('reload', '刷新', 'undo', 'link')}</div>
+    ${drafts.runnerChanged ? `<div class="eta" id="delivery" role="status">交付方式已更改。${state.runner ? '批准后运行器可领取任务并修改代码。' : '批准后仅生成文件。'}请重新核对并勾选方案。</div>` : ''}
     ${
       list.length
         ? tab === 'history'
@@ -257,44 +309,47 @@ function review() {
     }
     ${tab === 'pending' && count ? `<div class="selection"><span id="selected"></span>${btn('reject', '搁置')}${btn('approve', '批准所选', 'check', 'btn primary')}</div>` : ''}
     </section>
-    <div class="demo-foot"><span><i></i>${config.demo ? '演示数据库 · 仅更改本地播放器' : state.runner ? '已启用运行器接口' : '文件交付 · 未启用运行器'}</span>
+    <div class="demo-foot"><span><i></i>${codex ? 'Codex · 逐批审批 · 仅限本地 Git' : config.demo ? '演示数据库 · 仅更改本地播放器' : state.runner ? '已启用运行器接口' : '文件交付 · 未启用运行器'}</span>
     ${config.login ? '<button class="link" id="exit">退出登录</button>' : ''}</div>`
   if ($('#exit'))
     $('#exit').onclick = () => {
       sessionStorage.removeItem('pt-author')
+      sessionStorage.removeItem(draftKey)
       location.reload()
     }
   $('#reload').onclick = () => refresh(true)
-  $('#mode').onclick = () =>
-    ask(
-      state.automatic ? '关闭全自动？' : '开启全自动？',
-      state.automatic
-        ? '尚未打包的建议将转入待审批。已经生成的任务会保留。'
-        : '此后收到的建议每批等待 ' +
-            state.delay / 1000 +
-            ' 秒，自动生成任务文件。已有待审项不变，相反意见仍需取舍。' +
-            (config.demo
-              ? '演示中支持的改动会立即显示在播放器上。'
-              : state.runner
-                ? '连接的运行器可自动改动代码，请确认其执行范围。'
-                : '未连接运行器时只生成文件。'),
-      state.automatic ? '关闭并转回审批' : '确认开启',
-      async () => {
-        await api('mode', { automatic: !state.automatic, confirm: 'auto' })
-        tab = state.automatic ? 'pending' : 'upcoming'
-        dialog.close()
-        await refresh(true)
-      },
-    )
+  if ($('#mode'))
+    $('#mode').onclick = () => {
+      const { automatic, runner } = state
+      ask(
+        automatic ? '关闭全自动？' : '开启全自动？',
+        automatic
+          ? '尚未打包的建议将转入待审批。已经生成的任务会保留。'
+          : '此后收到的建议每批等待 ' +
+              state.delay / 1000 +
+              ' 秒，自动生成任务文件。已有待审项不变，相反意见仍需取舍。' +
+              (config.demo
+                ? '演示中支持的改动会立即显示在播放器上。'
+                : runner
+                  ? '连接的运行器可自动改动代码，请确认其执行范围。'
+                  : '未连接运行器时只生成文件。'),
+        automatic ? '关闭并转回审批' : '确认开启',
+        async () => {
+          await api('mode', { automatic: !automatic, runner, confirm: 'auto' })
+          tab = automatic ? 'pending' : 'upcoming'
+          dialog.close()
+          await refresh(true)
+        },
+      )
+    }
   for (const b of document.querySelectorAll('[data-tab]'))
     b.onclick = () => {
       tab = b.dataset.tab
-      edits.clear()
       dirty = false
       review()
       refresh()
     }
-  for (const b of document.querySelectorAll('[data-batch]')) b.onclick = () => showBatch(b.dataset.batch)
+  for (const b of app.querySelectorAll('button[data-batch]')) b.onclick = () => showBatch(b.dataset.batch)
   if (!$('#approve')) return
   const selected = () => [...document.querySelectorAll('input[name=group]:checked')].map((c) => c.value)
   function countSelected() {
@@ -305,52 +360,79 @@ function review() {
   countSelected()
   for (const c of document.querySelectorAll('input[name=group]'))
     c.onchange = () => {
+      const draft = drafts.groups[c.value]
+      draft.selected = c.checked
+      if (c.checked) {
+        drafts.runnerChanged = false
+        $('#delivery')?.remove()
+        if (!draft.edit) {
+          draft.updated = false
+          c.closest('.proposal').querySelector('.review-hint')?.remove()
+        }
+      }
+      saveDrafts()
       dirty = true
       countSelected()
     }
   for (const b of document.querySelectorAll('.edit'))
     b.onclick = () => {
       const g = state.pending.find((g) => g.id === b.dataset.id)
+      const draft = drafts.groups[g.id]
       modal(
         '编辑改动方案',
-        `<p class="explain">本次审批生效，原始意见会保留在任务文件中。${config.demo ? '改写方案将只生成文件，演示不会猜测如何执行。' : ''}</p><textarea maxlength="1600" aria-label="改动方案"></textarea><div class="actions">${btn('save', '使用此方案', 'check', 'btn primary')}</div>`,
+        `<p class="explain">本次审批生效，原始意见会保留在任务文件中。${config.demo ? '改写方案将只生成文件，演示不会猜测如何执行。' : ''}</p><textarea maxlength="1600" aria-label="改动方案"></textarea><div class="actions">${draft.edit ? btn('restore', '恢复原方案', 'undo') : ''}${btn('save', '使用此方案', 'check', 'btn primary')}</div>`,
       )
       const area = $('dialog textarea')
-      area.value = edits.get(g.id) || g.change
+      area.value = draft.edit || g.change
+      if ($('#restore')) $('#restore').onclick = () => (area.value = g.change)
       area.focus()
       $('#save').onclick = () => {
         const value = area.value.trim()
         if (!value) return toast('请填写方案')
-        edits.set(g.id, value)
-        b.previousElementSibling.textContent = value
-        if (config.demo)
-          b.nextElementSibling.textContent =
-            value === g.change && g.patch ? '演示可直接应用' : '仅生成任务文件'
+        draft.edit = value === g.change ? undefined : value
+        draft.updated = false
         dirty = true
         dialog.close()
+        review()
       }
     }
   function decide(action) {
     const ids = selected(),
       yes = action === 'approve'
-    const payload = { action, ids, revision: state.revision, edits: Object.fromEntries(edits) }
-    const blocked = state.pending.find(
-      (g) => ids.includes(g.id) && g.conflict && (!edits.get(g.id) || edits.get(g.id) === g.change),
-    )
-    if (yes && blocked) return toast('请编辑相反建议的处理方案，或先取消勾选该项。')
+    const edits = {}
+    if (yes) {
+      for (const g of state.pending) {
+        if (!ids.includes(g.id)) continue
+        const draft = drafts.groups[g.id]
+        if (draft.updated && draft.edit) return toast('请先核对有新反馈的草稿，或取消勾选该项。')
+        if (g.conflict && !draft.edit) return toast('请编辑相反建议的处理方案，或先取消勾选该项。')
+        if (draft.edit) edits[g.id] = draft.edit
+      }
+    }
+    const payload = { action, ids, revision: state.revision, edits }
     ask(
       (yes ? '批准' : '搁置') + '这 ' + ids.length + ' 项方案？',
       yes
-        ? '将把所选方案、原始意见和验收要求合成一份 Markdown 文件。' +
+        ? codex
+          ? 'Codex 将收到所选方案、用户原话和定位信息，修改「' +
+            codex.project +
+            '」的 ' +
+            codex.files.join('、') +
+            '。测试通过后' +
+            (codex.mode === 'branch' ? '创建本地分支。' : '更新本地 ' + codex.base + ' 分支。') +
+            '不会推送或发布。'
+          : '将把所选方案、原始意见和验收要求合成一份 Markdown 文件。' +
             (config.demo
               ? '支持的预设会立即应用到演示播放器。'
               : state.runner
                 ? '已连接的运行器可以领取并执行任务。'
                 : '可下载后交给你的编程助手。')
         : '所选建议会进入处理记录，不生成任务文件。',
-      yes ? '确认批准' : '确认搁置',
+      yes ? (codex ? '批准并交给 Codex' : '确认批准') : '确认搁置',
       async () => {
         const result = await api('decide', payload)
+        for (const id of ids) delete drafts.groups[id]
+        saveDrafts()
         dialog.close()
         await refresh(true)
         if (yes) await showBatch(result.id)
@@ -361,23 +443,43 @@ function review() {
   $('#approve').onclick = () => decide('approve')
   $('#reject').onclick = () => decide('reject')
 }
-async function showBatch(id) {
-  const b = await api('batch/' + id)
+async function showBatch(id, updated) {
+  const b = updated || (await api('batch/' + id))
   const applied = ['applied', 'partial'].includes(b.status)
+  const waiting = ['ready', 'running'].includes(b.status)
   modal(
-    states[b.status],
+    statusText(b.status),
     `<p class="explain">${b.groups.length} 项方案 · ${when(b.created)} · ${b.mode === 'auto' ? '全自动' : '作者操作'}</p>
     ${b.groups.map((g) => group(g, false)).join('')}
-    ${b.result ? '<p class="explain">' + escape(b.result) + '</p>' : ''}
+    ${waiting ? '<p class="task-state" role="status">此窗口会自动更新，也可以关闭后到「处理记录」查看。</p>' : ''}
+    ${b.result ? '<p class="explain result">' + escape(b.result) + '</p>' : ''}
     ${
       b.markdown
         ? `<details class="file"><summary>${icon('down', 16)}查看完整 Agent 文件</summary><pre>${escape(b.markdown)}</pre></details>
-    <div class="actions">${['failed', 'running'].includes(b.status) ? btn('retry', '重新排队', 'undo') : ''}
+    <div class="actions">${b.status === 'failed' || (b.status === 'running' && !config.codex) ? btn('retry', '重新排队', 'undo') : ''}
     ${btn('copy', '复制', 'copy')}${btn('download', '下载 .md', 'download', applied && config.demo ? 'btn' : 'btn primary')}
-    ${applied && config.demo ? '<a class="btn primary" href="#demo">查看变化 ' + icon('arrow') + '</a>' : ''}</div>`
+    ${applied && config.demo ? '<a class="btn primary" href="#demo">查看变化 ' + icon('arrow') + '</a>' : ''}
+    ${applied && config.codex?.preview ? previewLink('查看变化') : ''}</div>`
         : ''
     }`,
   )
+  dialog.dataset.batch = id
+  if (waiting) {
+    const heading = dialog.querySelector('h2')
+    const active = () => dialog.open && heading.isConnected && dialog.dataset.batch === id
+    async function watch() {
+      if (!active()) return
+      try {
+        const next = await api('batch/' + id)
+        if (!active()) return
+        if (next.status !== b.status) return showBatch(id, next)
+      } catch {
+        if (active()) dialog.querySelector('.task-state').textContent = '正在等待服务重新连接。'
+      }
+      if (active()) setTimeout(watch, 1800)
+    }
+    setTimeout(watch, 1200)
+  }
   if (!b.markdown) return
   $('#copy').onclick = () => copy(b.markdown)
   $('#download').onclick = () => {
@@ -397,6 +499,7 @@ async function showBatch(id) {
           await api('retry', { id })
           dialog.close()
           await refresh(true)
+          await showBatch(id)
         },
       )
 }
@@ -409,14 +512,19 @@ async function refresh(force = false) {
     const next = await api('state')
     if (epoch !== request) return
     if (!force && (dialog.open || JSON.stringify(next) === JSON.stringify(state))) return
-    if (!force && dirty && view === 'review') {
+    if (
+      !force &&
+      dirty &&
+      view === 'review' &&
+      next.runner === state.runner &&
+      next.revision !== state.revision
+    ) {
       $('#changed').hidden = false
       return
     }
     state = next
     nav()
     if (view === 'review') {
-      edits.clear()
       dirty = false
       review()
     }

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' http://127.0.0.1:4178/pixotap.js; style-src 'self' 'unsafe-inline'; img-src http://127.0.0.1:4178/pixotap.png; connect-src http://127.0.0.1:4178/api/feedback; base-uri 'none'; form-action 'none'"
+    >
+    <title>Forest Radio · PixoTap</title>
+    <link rel="stylesheet" href="./app.css">
+    <style>
+      .radio-bar {
+        width: min(89%, 1056px);
+        min-height: 76px;
+        margin: auto;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+      }
+      .radio-bar h1 {
+        margin-right: auto;
+        font-size: 21px;
+        letter-spacing: -0.8px;
+      }
+      .radio-bar h1 span {
+        color: var(--sub);
+        font-weight: 450;
+        margin-left: 6px;
+      }
+      .radio-bar a {
+        font-weight: 550;
+        font-size: 14px;
+      }
+      .radio-bar a:hover {
+        text-decoration: underline;
+      }
+      [data-pixotap-trigger] {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+      }
+      [data-pixotap-trigger]:hover {
+        background: var(--paper);
+      }
+      .instructions {
+        margin: 22px auto 0;
+        text-align: center;
+        color: #595954;
+        line-height: 1.8;
+        text-wrap: pretty;
+      }
+      @media (max-width: 680px) {
+        .radio-bar { width: 90%; min-height: 62px; gap: 12px; }
+        .radio-bar h1 { font-size: 18px; }
+        .radio-bar h1 span { display: none; }
+        .instructions { margin-top: 16px; text-align: left; font-size: 14px; }
+      }
+    </style>
+    <script type="module" src="./start.js"></script>
+    <script defer src="http://127.0.0.1:4178/pixotap.js" data-position="manual" data-page="/player" data-version="0.2.0"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="radio-bar">
+        <h1>Forest Radio <span>PixoTap</span></h1>
+        <a href="http://127.0.0.1:4178/#review" target="_blank" rel="noopener noreferrer">作者工作台 ↗</a>
+        <button type="button" data-pixotap-trigger>
+          <img src="http://127.0.0.1:4178/pixotap.png" width="36" height="36" alt="给开发者反馈">
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="stage" aria-label="音乐播放器">
+        <div class="player"></div>
+      </section>
+      <p class="instructions">点右上角图标，框选控件并写下建议。在作者工作台批准后，Codex 会修改这个本地播放器。处理完成后刷新本页查看变化。</p>
+    </main>
+  </body>
+</html>

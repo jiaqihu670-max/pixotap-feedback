@@ -25,6 +25,20 @@ npm run demo
 
 试用数据保存在 `.demo/`。演示用本地预设展示审批效果，不连接外部模型，也不会改动你的项目代码。
 
+## 批准后让 Codex 自动改代码
+
+在已安装 Git、Node.js 24+ 和新版 Codex CLI 的本机，确认 `codex login status` 已登录。停止占用 4178 的其他服务，然后运行 `npm run codex`。无需手动复制账号凭证或设置运行器密钥。该模式始终逐批审批。
+
+1. 打开[独立播放器](http://127.0.0.1:4191/)，点右上角图标，选择一个控件并发送建议。可先试「把收藏按钮调到 50px」。
+2. 进入[作者工作台](http://127.0.0.1:4178/#review)，核对项目、原话和方案，点「批准所选」→「批准并交给 Codex」。也可先编辑方案。批准前不会调用 Codex。
+3. 处理窗口自动显示进度，可以关掉窗口后到「处理记录」复查。测试通过后点「查看变化」或刷新播放器。失败时先核对提示和本地分支。不要重复提交同一条。
+
+内置项目是独立的本地 Git 仓库 `.codex-local/player/`，没有远端。只会接收 `app.css` 和 `player.js` 的改动。每批在临时副本里执行，另取干净副本运行 `node verify.mjs`。通过后创建 `pixotap/<批次号>`，并快进该播放器的 `local-preview`，下次启动保留已应用的修改。重新打开时用户原话、工作台记录和任务文件保存在 `.codex-local/player-data/`。停止服务请在终端按 Control+C。不要把本地服务映射到公网。
+
+**接入创作者自己的工程**。复制 [examples/runner.json](examples/runner.json) 为 `runner.local.json`，填入专用 Git 工作副本的绝对路径、基础分支、允许修改的文件和测试命令，运行 `npm run codex -- runner.local.json`。建议保留 `branch`，核对测试通过的本地分支后再合并。使用 `fast-forward` 则通过后直接更新专用本地分支。切换项目使用独立数据目录。不会推送或发布。详见[运行器说明](docs/RUNNER.md)。
+
+批准后，所选意见、控件位置及相关项目内容可能发给所登录的 Codex 服务，并消耗账号额度。请核对改动范围，在隔离的开发环境中运行，不要放入生产凭证。
+
 ## 接入自己的应用
 
 在仓库目录运行 `npm start`，打开[作者工作台](http://127.0.0.1:4178/#review)。正式服务和试用服务可以同时运行。
@@ -36,6 +50,19 @@ npm run demo
 ~~~html
 <script defer src="http://127.0.0.1:4178/pixotap.js"></script>
 ~~~
+
+### 把图标放在任意位置
+
+把下面的按钮放到导航栏、工具栏、侧边栏或页面正文，也可以给已有按钮加上 `data-pixotap-trigger`。同一页可放多个入口，脚本只需一份。用 `manual` 隐藏默认悬浮按钮，退出反馈后也不会重复出现。
+
+~~~html
+<button type="button" data-pixotap-trigger>
+  <img src="http://127.0.0.1:4178/pixotap.png" width="36" height="36" alt="给开发者反馈">
+</button>
+<script defer src="http://127.0.0.1:4178/pixotap.js" data-position="manual"></script>
+~~~
+
+菜单事件也可调用 `window.PixoTapFeedback.open()`。悬浮模式支持 `top-left`、`top-right`、`bottom-left`、`bottom-right`。使用[透明图标](web/pixotap.png)时保持原比例，避免圆形遮罩裁掉右上角的指针。
 
 想先接到另一款应用里，可以另开终端运行 `node examples/serve.mjs`，访问[独立示例网页](http://127.0.0.1:4190)。开发者面板的「接入指南」也能直接复制代码。
 
@@ -61,7 +88,25 @@ PlayerView()
 
 可给播放键加 `.pixoTapTarget("player.play")`。其他原生框架可以按[相同数据结构](docs/API.md)提交。
 
-## 开发者决定何时改动
+用同一个 Binding 将入口放到软件工具栏。也可以在菜单或已有按钮中设置 `showFeedback = true`。框选多处时，点「再框一处」后可直接发送先前写好的反馈，或返回修改上一条。
+
+~~~swift
+@State private var showFeedback = false
+
+var body: some View {
+    PlayerView()
+        .toolbar {
+            PixoTapFeedbackButton(isPresented: $showFeedback, size: 28)
+        }
+        .pixoTapFeedback(baseURL: URL(string: "https://feedback.example.org")!,
+                         page: "/player", version: "1.4.0",
+                         isPresented: $showFeedback, showsFloatingButton: false)
+}
+~~~
+
+## 单独启动服务时的审批选项
+
+`npm start` 和离线演示提供以下选择。`npm run codex` 始终保留人工审批。当前页签会保留已保存的改写和勾选状态，变更的建议需要重新核对。退出登录会清除本页签草稿。
 
 | 选择 | 处理方式 |
 | --- | --- |

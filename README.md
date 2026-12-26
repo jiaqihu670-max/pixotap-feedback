@@ -20,6 +20,12 @@ Open [the local player](http://127.0.0.1:4177). Click the PixoTap icon, drag aro
 
 The demo has a separate database and built-in presets for the player. It works offline without a coding agent. The widget supports English and Simplified Chinese. The author dashboard and generated proposals use Simplified Chinese, with bilingual instructions in the exported brief.
 
+## Run Codex after approval
+
+With Git, Node.js 24+ and a signed-in Codex CLI, run `npm run codex`. Open the [standalone player](http://127.0.0.1:4191/), click the toolbar icon and submit feedback. In the [dashboard](http://127.0.0.1:4178/#review), select the proposals and confirm **批准并交给 Codex**. Follow progress in the dialog or **处理记录**. Refresh the player after a successful change.
+
+This command requires author approval for every batch. The sample uses a private local Git repository under `.codex-local/player`. Tests run on a separate candidate checkout before advancing the local preview. For your own project, configure a dedicated checkout, allowlisted UI files and a test command in `runner.local.json`, then run `npm run codex -- runner.local.json`. See [the setup guide](docs/RUNNER.md). Review the selected comments first. Codex may process them and the project with your account and consume usage. No push or deployment is included.
+
 ## Add it to your app
 
 Run the feedback service from the cloned folder.
@@ -32,6 +38,15 @@ For a local web app, paste this before the closing body tag.
 
 ~~~html
 <script defer src="http://127.0.0.1:4178/pixotap.js"></script>
+~~~
+
+To place the [transparent icon](web/pixotap.png) anywhere, put a button in your toolbar, navigation or content. Use this snippet instead of the floating widget above.
+
+~~~html
+<button type="button" data-pixotap-trigger>
+  <img src="http://127.0.0.1:4178/pixotap.png" width="36" height="36" alt="Send feedback">
+</button>
+<script defer src="http://127.0.0.1:4178/pixotap.js" data-position="manual"></script>
 ~~~
 
 Open the [author dashboard](http://127.0.0.1:4178/#review). To try a separate host app, run `node examples/serve.mjs` in a second terminal and visit [the sample reading list](http://127.0.0.1:4190). The same script works with HTTP(S) pages inside Electron and WebViews.
@@ -47,6 +62,8 @@ Open the [author dashboard](http://127.0.0.1:4178/#review). To try a separate ho
 Use stable control names and page labels to group reports across screen sizes. Users can annotate up to eight regions per submission. The widget sends notes, app version, page identifier, control locator, viewport, scroll position and normalized rectangles. It takes no screenshots and reads no input values. See [privacy and integration details](docs/API.md).
 
 ### SwiftUI
+
+For a custom location, put `PixoTapFeedbackButton(isPresented: $showFeedback, size: 28)` in any toolbar or view. Supply the same Boolean binding as `isPresented: $showFeedback, showsFloatingButton: false` to the root modifier.
 
 Copy [PixoTapFeedback.swift](native/PixoTapFeedback.swift) into a macOS 14+ or iOS 17+ target and add [pixotap.png](web/pixotap.png) to the asset catalog as `pixotap`. Apply the modifier to the root view. Optionally tag individual controls with `.pixoTapTarget("player.play")`.
 

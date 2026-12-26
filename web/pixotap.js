@@ -23,10 +23,11 @@
     button,textarea{font:inherit;color:inherit;pointer-events:auto}button{border:0;cursor:pointer;background:none;font-weight:550;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;gap:6px;white-space:nowrap}
     button:hover{background:#edf0eb}button:focus-visible,textarea:focus-visible{outline:3px solid #f19b70;outline-offset:2px}
     button:disabled{cursor:default;opacity:.45}
-    .launch{position:fixed;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));background:#fff;border:1px solid #17181512;box-shadow:0 5px 20px #15191821,0 2px 5px #15191814;border-radius:20px;padding:5px;width:60px;height:60px;transition:transform .2s}
-    .launch:hover{background:white;transform:translateY(-3px)}
-    .launch img{width:100%;height:100%;border-radius:14px}
-    .left{left:max(24px,env(safe-area-inset-left));right:auto}
+    .launch{--gap:24px;position:fixed;right:max(var(--gap),env(safe-area-inset-right));bottom:max(var(--gap),env(safe-area-inset-bottom));background:transparent;padding:0;width:60px;height:60px;transition:transform .2s}
+    .launch:hover{background:transparent;transform:translateY(-3px)}
+    .launch img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 5px #15191826)}
+    .launch.left{left:max(var(--gap),env(safe-area-inset-left));right:auto}
+    .launch.top{top:max(var(--gap),env(safe-area-inset-top));bottom:auto}
     .layer{position:fixed;inset:0;pointer-events:auto;cursor:crosshair;background:#10241e29;touch-action:none;user-select:none;overscroll-behavior:none}
     .layer.edit{cursor:default;background:#14221f4d}
     .toolbar,.form,.message{pointer-events:auto;position:fixed;background:#fff;padding:16px;border:1px solid #1d252419;box-shadow:0 12px 55px #1b292631,0 2px 6px #1b292616;border-radius:18px;cursor:auto}
@@ -47,7 +48,7 @@
     .error{color:#ad3513;font-size:13px;margin:8px 0}
     .send{margin-left:auto;background:#202622;color:white}.send:hover{background:#39453e}
     .more{background:#f2f3ef}.remove{padding:6px;color:#656b65;font-size:13px}
-    @media(max-width:540px){.launch{width:54px;height:54px;right:16px;bottom:max(16px,env(safe-area-inset-bottom))}.toolbar{gap:6px;padding:8px 10px;font-size:12px}.form{padding:13px}textarea{font-size:16px}.line{gap:5px}.line button{padding:8px}.num{min-width:24px}}
+    @media(max-width:540px){.launch{width:54px;height:54px;--gap:16px}.toolbar{gap:6px;padding:8px 10px;font-size:12px}.form{padding:13px}textarea{font-size:16px}.line{gap:5px}.line button{padding:8px}.num{min-width:24px}}
     @media(prefers-reduced-motion:reduce){.launch{transition:none}}
   `
   const ui = document.createElement('div')
@@ -118,13 +119,16 @@
     }
     return { target: parts.join(' > ').slice(-200) || 'area', el: node }
   }
+  const position = options.position || 'bottom-right'
+  const manual = position === 'manual'
   const launch = button(
     ui,
-    'launch' + (options.position === 'left' ? ' left' : ''),
+    'launch' + (position.endsWith('left') ? ' left' : '') + (position.startsWith('top') ? ' top' : ''),
     '',
     open,
     'PixoTap · ' + label,
   )
+  launch.hidden = manual
   const icon = draw(launch, 'img')
   icon.alt = ''
   icon.referrerPolicy = 'no-referrer'
@@ -244,7 +248,7 @@
     panel.replaceChildren()
     panel.hidden = true
     host.removeAttribute('data-active')
-    launch.hidden = false
+    launch.hidden = manual
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
   }
   function onKey(e) {
@@ -412,14 +416,24 @@
       Math.max(low, Math.min(high - form.offsetHeight, below + form.offsetHeight <= high ? below : above)) +
       'px'
   }
+  // Delegate to support toolbars, navigation changes and controls added after mount.
+  function trigger(event) {
+    if (event.defaultPrevented || active) return
+    const control = event.composedPath().find((el) => el.matches?.('[data-pixotap-trigger]'))
+    if (!control || control.matches(':disabled,[aria-disabled=true]')) return
+    event.preventDefault()
+    open()
+  }
   function mount() {
     document.body.append(host)
+    document.addEventListener('click', trigger)
     window.PixoTapFeedback = {
       open,
       close,
       destroy() {
         if (sending) return
         close()
+        document.removeEventListener('click', trigger)
         host.remove()
         delete window.PixoTapFeedback
       },

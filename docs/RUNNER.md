@@ -1,5 +1,15 @@
 # Send approved work to a coding agent
 
+## Local Codex launcher
+
+Run `codex login status` to check your [Codex CLI](https://developers.openai.com/codex/noninteractive/) session. Start `npm run codex` to try a local player. The launcher runs a loopback-only author dashboard on port 4178, the example on 4191 and one worker with an in-memory token. It enforces manual approval on the server. This mode uses `codex exec` with a writable workspace sandbox, temporary sessions, no web search or subagents and no user configuration overrides. Your account handles authentication and usage. Keep the terminal open. Do not forward these ports.
+
+For a real project, copy [examples/runner.json](../examples/runner.json) to `runner.local.json` and configure `repo`, `base`, `mode`, `files`, `test` and optionally `timeoutSeconds`. Start `npm run codex -- runner.local.json` from this repository. The launcher fixes the agent command and service address, ignores custom environment forwarding and does not start the sample player for a custom project. Use a dedicated, clean Git checkout and a test command that works in a fresh clone. Use the script or SwiftUI button in your own application to submit to the local service. A URL on a physical phone refers to the phone itself, so use the separate HTTPS service for remote users.
+
+The player lives in `.codex-local/player/` and its feedback lives in `.codex-local/player-data/`. Other checkouts, file lists, tests or branch settings use separate inboxes under `.codex-local/`. A previously interrupted job is marked failed at startup. Check Git before manually retrying. Only approved jobs are eligible. The sample accepts edits to `app.css` and `player.js`, checks syntax, control anchors and local resources in a fresh clone, then advances its local preview. Add application-specific tests for your own project. No hosted deployment is provided.
+
+## Separate service and worker
+
 For manual use, download the [brief](example-brief.md) in the dashboard and attach it to your coding agent. The service never needs access to your repository.
 
 For automated use, run the separate Node.js runner on a **dedicated, isolated development machine** with Git and a noninteractive coding agent. Start with a disposable clone and `branch` mode. The runner has no built-in release, push or deployment step.
