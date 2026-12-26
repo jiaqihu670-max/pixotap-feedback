@@ -87,10 +87,13 @@ export function configuration(home, project) {
   const selected = project || initPlayer(home)
   const { base, mode, test, timeoutSeconds } = selected
   const files = Array.isArray(selected.files) ? selected.files.map((file) => gitPath(file)) : selected.files
-  const repo = realpathSync(selected.repo)
+  const repo = realpathSync.native(selected.repo)
   const config = { repo, base, mode, files, test, timeoutSeconds, service: origin, agent, quiet: true }
   validate(config)
-  check(realpathSync(git(repo, 'rev-parse', '--show-toplevel')) === repo, 'Choose a Git repository root')
+  check(
+    realpathSync.native(git(repo, 'rev-parse', '--show-toplevel')) === repo,
+    'Choose a Git repository root',
+  )
   check(
     git(repo, 'branch', '--show-current') === base && !git(repo, 'status', '--porcelain'),
     'Check out the configured branch with a clean working tree',

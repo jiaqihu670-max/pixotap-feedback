@@ -21,7 +21,7 @@ import { check } from './lib/plan.mjs'
 import { browserCommand, commandFor, gitPath } from './lib/platform.mjs'
 import { validate } from './runner.mjs'
 
-const root = import.meta.dirname
+const root = realpathSync.native(import.meta.dirname)
 const git = (cwd, ...args) =>
   execFileSync(commandFor(['git'])[0], args, {
     cwd,
@@ -276,8 +276,12 @@ async function main() {
     values.repo,
     'Expected --repo PATH. First launch also needs --setup FILE or --test JSON plus --entry or --files.',
   )
-  const project = realpathSync(values.repo)
-  check(realpathSync(git(project, 'rev-parse', '--show-toplevel')) === project, 'Choose a Git project root')
+  // Git expands Windows 8.3 aliases (e.g. RUNNER~1) even when TEMP uses the short name.
+  const project = realpathSync.native(values.repo)
+  check(
+    realpathSync.native(git(project, 'rev-parse', '--show-toplevel')) === project,
+    'Choose a Git project root',
+  )
   check(
     root !== project && !root.startsWith(project + sep),
     'Keep the feedback kit outside the app repository',

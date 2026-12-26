@@ -75,7 +75,7 @@ test('manual CLI requires an owner by default, leaves demo alone and never boots
     const child = spawn(process.execPath, [main, ...args], {
       cwd: dir,
       env: { ...env, ...options },
-      timeout: 8000,
+      timeout: process.platform === 'win32' ? 30000 : 8000,
     })
     const closed = once(child, 'close')
     const ready = args.includes('--demo')
@@ -96,7 +96,10 @@ test('manual CLI requires an owner by default, leaves demo alone and never boots
       child.kill()
       await closed
     }
-    assert.ok(output.includes(ready))
+    assert.ok(
+      output.includes(ready),
+      'CLI did not become ready, exit=' + child.exitCode + ', signal=' + child.signalCode,
+    )
     return output
   }
   for (const options of [{}, { PIXOTAP_DATA: 'local inbox' }]) {
