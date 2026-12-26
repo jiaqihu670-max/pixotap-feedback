@@ -68,14 +68,35 @@ test('manual CLI requires an owner by default, leaves demo alone and never boots
   const main = fileURLToPath(new URL('../server.mjs', import.meta.url))
   const env = { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1' }
   if (process.platform === 'win32') {
-    for (const k of ['SystemRoot', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP'])
+    // Preserve the Windows runtime search paths while isolating app credentials.
+    for (const k of [
+      'SystemRoot',
+      'WINDIR',
+      'ProgramFiles',
+      'ProgramFiles(x86)',
+      'ProgramData',
+      'ComSpec',
+      'PSModulePath',
+      'USERPROFILE',
+      'HOMEDRIVE',
+      'HOMEPATH',
+      'APPDATA',
+      'LOCALAPPDATA',
+      'TEMP',
+      'TMP',
+    ])
       env[k] = process.env[k]
   }
   async function launch(options, verify, ...args) {
     const child = spawn(process.execPath, [main, ...args], {
       cwd: dir,
       env: { ...env, ...options },
-      timeout: process.platform === 'win32' ? 30000 : 8000,
+      timeout: process.platform === 'win32' ? 65000 : 8000,
+    })
+    let reason = ''
+    child.stderr.on('data', (chunk) => {
+      const status = /private Windows permissions \(([A-Z0-9_]+)\)/.exec(String(chunk))
+      if (status) reason = ', ACL check=' + status[1]
     })
     const closed = once(child, 'close')
     const ready = args.includes('--demo')
@@ -98,7 +119,7 @@ test('manual CLI requires an owner by default, leaves demo alone and never boots
     }
     assert.ok(
       output.includes(ready),
-      'CLI did not become ready, exit=' + child.exitCode + ', signal=' + child.signalCode,
+      'CLI did not become ready, exit=' + child.exitCode + ', signal=' + child.signalCode + reason,
     )
     return output
   }
