@@ -6,12 +6,12 @@
     <title>PixoTap Feedback · 产品演示</title>
     <meta
       name="description"
-      content="在应用内点图标，框选留言。相似意见自动归纳，作者批准后，AI 在独立分支改代码并测试。"
+      content="在应用内点「反馈」，框选留言。相似意见自动归纳，作者批准后，AI 在独立分支改代码并测试。"
     />
     <link rel="canonical" href="https://feedback.pixotap.com/" />
     <link rel="icon" href="./pixotap.png" />
-    <link rel="stylesheet" href="./setup.css?v=0.4.1" />
-    <script type="module" src="./setup.js?v=0.4.1"></script>
+    <link rel="stylesheet" href="./setup.css?v=0.5.0" />
+    <script type="module" src="./setup.js?v=0.5.0"></script>
   </head>
   <body>
     <header>
@@ -53,16 +53,16 @@
     </header>
     <noscript
       ><p>
-        <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.4.1/README.zh-CN.md"
+        <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.5.0/README.zh-CN.md"
           >中文接入说明</a
         >
         ·
-        <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.4.1/README.md">English guide</a> ·
+        <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.5.0/README.md">English guide</a> ·
         <a
           class="download"
-          href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.1/PixoTap-Feedback-0.4.1.zip"
+          href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.5.0/PixoTap-Feedback-0.5.0.zip"
           ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4" /></svg
-          ><span data-t="download">下载 ZIP</span><small>v0.4.1</small></a
+          ><span data-t="download">下载 ZIP</span><small>v0.5.0</small></a
         >
       </p></noscript
     >
@@ -73,115 +73,168 @@
             <span data-t="first">用户圈出问题，</span> <span data-t="second">你批准，AI 来改。</span>
           </h1>
           <p data-t="lead">
-            给网站或应用加一个反馈图标。用户无需登录，点一下就能框选留言。相似建议会自动归纳，只有通过验证的作者能在工作台查看和审批。
+            给网站或应用加一个「反馈」按钮。用户无需登录，点一下就能框选留言。相似建议会自动归纳，只有通过验证的作者能在工作台查看和审批。
           </p>
           <a class="primary" href="#install"
             ><span data-t="start">开始安装</span
             ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg
           ></a>
+          <small class="devices">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1M9 17v4M6 21h5" />
+              <rect x="14" y="8" width="8" height="14" rx="2" />
+              <path d="M17.5 19h1" />
+            </svg>
+            <span>Windows · macOS · Linux · iOS · Android</span>
+          </small>
         </div>
         <section class="walkthrough" data-step="0" aria-labelledby="demo-title">
           <div class="scene">
             <div class="caption">
               <span id="demo-title" data-t="demo"></span><span class="sep">/</span><b id="perspective"></b>
+              <span class="counter"><span id="current-step"></span> / 5</span>
             </div>
-            <div class="player">
-              <svg
-                class="cover"
-                viewBox="0 0 420 150"
-                preserveAspectRatio="xMidYMid slice"
-                aria-hidden="true"
-              >
-                <rect width="420" height="150" fill="#ffdb9e" />
-                <circle cx="268" cy="71" r="46" fill="#f76137" />
-                <path d="M0 43 90 82 141 64 225 100 284 88 364 60 420 59V150H0Z" fill="#e49660" />
-                <path
-                  d="M0 50 18 61 41 62 69 74 87 81 121 84 156 97 199 102 250 115 306 108 348 91 393 83 420 67V150H0Z"
-                  fill="#a25e48"
-                />
-                <path d="M0 110 94 113 128 115 190 112 295 113 420 108V150H0Z" fill="#f4bd7c" />
-                <path
-                  d="M261 113h23l-33 4 43 2-48 5 45 2-65 7 89 8h-70l12-5-61-4 64-5-34-4 41-4-25-2Z"
-                  fill="#fff1c7"
-                />
-                <path
-                  d="M0 67 27 66 93 93 116 98 168 111 205 115H0ZM420 60 391 75 374 78 352 90 330 95 317 107 285 112H420Z"
-                  fill="#365552"
-                />
-                <path
-                  d="M0 94Q85 121 122 123T225 150H0ZM420 91 362 100 321 122 286 130 264 143 217 150H420Z"
-                  fill="#163a39"
-                />
-                <g fill="#163a39">
-                  <path id="fir" d="M0 0-7 22-4 21-11 37-7 36-14 53H14L7 36 11 37 4 21 7 22Z" />
-                  <use href="#fir" transform="translate(6 21) scale(2.1)" />
-                  <use href="#fir" transform="translate(47 44) scale(1.5)" />
-                  <use href="#fir" transform="translate(76 69) scale(1)" />
-                  <use href="#fir" transform="translate(93 84) scale(0.84)" />
-                  <use href="#fir" transform="translate(113 95) scale(0.7)" />
-                  <use href="#fir" transform="translate(150 113) scale(0.4)" />
-                  <use href="#fir" transform="translate(407 33) scale(1.5)" />
-                  <use href="#fir" transform="translate(380 59) scale(1.15)" />
-                  <use href="#fir" transform="translate(351 86) scale(0.7)" />
-                  <use href="#fir" transform="translate(330 90) scale(0.7)" />
-                  <use href="#fir" transform="translate(312 103) scale(0.55)" />
-                </g>
-                <path
-                  d="M130 42q7-1 12 5 2-6 8-8m16-10q5-1 10 3 2-4 6-5m-12 24q4-1 8 2 2-4 6-5"
-                  fill="none"
-                  stroke="#3a4141"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-                <filter id="noise">
-                  <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch" />
-                </filter>
-                <rect width="100%" height="100%" opacity=".12" filter="url(#noise)" />
-              </svg>
-              <div class="track"><strong>Forest Radio</strong><small>01:28 &nbsp; / &nbsp; 03:42</small></div>
-              <div class="progress"></div>
-              <div class="controls">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14 0L9 12l10-7Z" /></svg>
-                <div class="target">
-                  <div class="play">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z" /></svg>
-                  </div>
+            <h2 id="action" aria-live="polite" aria-atomic="true"></h2>
+            <div class="stage">
+              <div class="player">
+                <svg
+                  class="cover"
+                  viewBox="0 0 420 150"
+                  preserveAspectRatio="xMidYMid slice"
+                  aria-hidden="true"
+                >
+                  <rect width="420" height="150" fill="#ffdb9e" />
+                  <circle cx="268" cy="71" r="46" fill="#f76137" />
+                  <path d="M0 43 90 82 141 64 225 100 284 88 364 60 420 59V150H0Z" fill="#e49660" />
+                  <path
+                    d="M0 50 18 61 41 62 69 74 87 81 121 84 156 97 199 102 250 115 306 108 348 91 393 83 420 67V150H0Z"
+                    fill="#a25e48"
+                  />
+                  <path d="M0 110 94 113 128 115 190 112 295 113 420 108V150H0Z" fill="#f4bd7c" />
+                  <path
+                    d="M261 113h23l-33 4 43 2-48 5 45 2-65 7 89 8h-70l12-5-61-4 64-5-34-4 41-4-25-2Z"
+                    fill="#fff1c7"
+                  />
+                  <path
+                    d="M0 67 27 66 93 93 116 98 168 111 205 115H0ZM420 60 391 75 374 78 352 90 330 95 317 107 285 112H420Z"
+                    fill="#365552"
+                  />
+                  <path
+                    d="M0 94Q85 121 122 123T225 150H0ZM420 91 362 100 321 122 286 130 264 143 217 150H420Z"
+                    fill="#163a39"
+                  />
+                  <g fill="#163a39">
+                    <path id="fir" d="M0 0-7 22-4 21-11 37-7 36-14 53H14L7 36 11 37 4 21 7 22Z" />
+                    <use href="#fir" transform="translate(6 21) scale(2.1)" />
+                    <use href="#fir" transform="translate(47 44) scale(1.5)" />
+                    <use href="#fir" transform="translate(76 69) scale(1)" />
+                    <use href="#fir" transform="translate(93 84) scale(0.84)" />
+                    <use href="#fir" transform="translate(113 95) scale(0.7)" />
+                    <use href="#fir" transform="translate(150 113) scale(0.4)" />
+                    <use href="#fir" transform="translate(407 33) scale(1.5)" />
+                    <use href="#fir" transform="translate(380 59) scale(1.15)" />
+                    <use href="#fir" transform="translate(351 86) scale(0.7)" />
+                    <use href="#fir" transform="translate(330 90) scale(0.7)" />
+                    <use href="#fir" transform="translate(312 103) scale(0.55)" />
+                  </g>
+                  <path
+                    d="M130 42q7-1 12 5 2-6 8-8m16-10q5-1 10 3 2-4 6-5m-12 24q4-1 8 2 2-4 6-5"
+                    fill="none"
+                    stroke="#3a4141"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                  <filter id="noise">
+                    <feTurbulence
+                      type="fractalNoise"
+                      baseFrequency=".7"
+                      numOctaves="3"
+                      stitchTiles="stitch"
+                    />
+                  </filter>
+                  <rect width="100%" height="100%" opacity=".12" filter="url(#noise)" />
+                </svg>
+                <div class="track">
+                  <strong>Forest Radio</strong><small>01:28 &nbsp; / &nbsp; 03:42</small>
                 </div>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7Z" /></svg>
+                <div class="progress"></div>
+                <div class="controls">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14 0L9 12l10-7Z" /></svg>
+                  <div class="target">
+                    <div class="play">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z" /></svg>
+                    </div>
+                    <svg class="pencil" viewBox="0 0 84 59" aria-hidden="true">
+                      <path d="M66 10C42-1 12 10 6 31S38 62 64 48 79 7 43 9Q18 11 9 26" />
+                    </svg>
+                  </div>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7Z" /></svg>
+                  <button type="button" id="select-play" data-next="2" hidden>
+                    <span id="demo-box"></span>
+                    <svg viewBox="0 0 24 24" class="crosshair" aria-hidden="true">
+                      <path d="M12 3v18M3 12h18" />
+                    </svg>
+                  </button>
+                </div>
+                <button type="button" id="feedback" data-next="1">
+                  <img src="./pixotap.png" width="24" height="24" alt="" />
+                  <span data-t="feedback"></span>
+                  <svg class="pointer" viewBox="0 0 28 32" aria-hidden="true">
+                    <path d="M3 2 25 17l-10 1 5 10-5 2-5-10-6 7Z" />
+                  </svg>
+                </button>
               </div>
-              <button type="button" id="feedback" data-next="1">
-                <img src="./pixotap.png" width="40" height="40" alt="" />
-              </button>
-            </div>
-            <div class="comment">
-              <span data-t="note"></span
-              ><button type="button" id="send" data-next="1">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
-              </button>
-            </div>
-            <div class="review">
-              <div class="summary">
-                <img src="./pixotap.png" width="40" height="40" alt="" /><span data-t="summary"></span>
+              <div class="comment" hidden>
+                <textarea
+                  id="demo-note"
+                  rows="2"
+                  maxlength="120"
+                  autocomplete="off"
+                  spellcheck="false"
+                ></textarea>
+                <button type="button" id="send" data-next="3">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
+                </button>
               </div>
-              <strong data-t="change"></strong>
-              <p data-t="note"></p>
-              <button type="button" id="approve" data-next="2">
+              <div class="review" hidden>
+                <div class="summary">
+                  <img src="./pixotap.png" width="28" height="28" alt="" /><span data-t="summary"></span>
+                </div>
+                <strong data-t="change"></strong>
+                <div class="report">
+                  <div class="sample-play" aria-hidden="true">
+                    <span class="play"
+                      ><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" /></svg
+                    ></span>
+                  </div>
+                  <p id="submitted" dir="auto"></p>
+                </div>
+                <button type="button" id="approve" data-next="4">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg
+                  ><span data-t="approve"></span>
+                </button>
+              </div>
+              <div class="success" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg
-                ><span data-t="approve"></span>
-              </button>
-            </div>
-            <div class="success">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg
-              ><span data-t="done"></span>
+                ><span data-t="done"></span>
+              </div>
             </div>
           </div>
           <div class="steps">
-            <button type="button" data-show="0"><b>1</b><span data-t="step1"></span></button
-            ><button type="button" data-show="1"><b>2</b><span data-t="step2"></span></button
-            ><button type="button" data-show="2"><b>3</b><span data-t="step3"></span></button>
-            <button type="button" id="toggle" aria-label="暂停演示">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12m8-12v12" /></svg
-              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7Z" /></svg>
+            <div class="pages">
+              <button type="button" data-show="0"></button>
+              <button type="button" data-show="1"></button>
+              <button type="button" data-show="2"></button>
+              <button type="button" data-show="3"></button>
+              <button type="button" data-show="4"></button>
+            </div>
+            <button type="button" id="previous" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7 7-7-7 7-7" /></svg>
+            </button>
+            <button type="button" id="next">
+              <span></span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7" /></svg>
             </button>
           </div>
         </section>
@@ -210,10 +263,10 @@
           <div class="actions">
             <a
               class="download"
-              href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.1/PixoTap-Feedback-0.4.1.zip"
+              href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.5.0/PixoTap-Feedback-0.5.0.zip"
               ><svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4" /></svg
-              ><span data-t="download">下载 ZIP</span><small>v0.4.1</small></a
+              ><span data-t="download">下载 ZIP</span><small>v0.5.0</small></a
             >
             <button type="button" class="primary" id="copy-prompt" disabled>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2" /></svg
@@ -226,19 +279,23 @@
         <section id="manual" hidden>
           <a
             class="download"
-            href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.1/PixoTap-Feedback-0.4.1.zip"
+            href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.5.0/PixoTap-Feedback-0.5.0.zip"
             ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4" /></svg
-            ><span data-t="download">下载 ZIP</span><small>v0.4.1</small></a
+            ><span data-t="download">下载 ZIP</span><small>v0.5.0</small></a
           >
+          <div id="platforms">
+            <button type="button" data-os="windows">Windows PowerShell</button>
+            <button type="button" data-os="unix">macOS / Linux</button>
+          </div>
           <ol>
             <li data-t="manualOne"></li>
             <li>
               <span data-t="manualTwo"></span>
-              <pre><code>node connect.mjs --repo "/path/to/app" --entry index.html --test '["node","--test"]'</code></pre>
+              <pre><code id="setup-command"></code></pre>
             </li>
             <li>
               <span data-t="manualThree"></span>
-              <pre><code>node connect.mjs --repo "/path/to/app" --open</code></pre>
+              <pre><code id="open-command"></code></pre>
             </li>
           </ol>
           <div class="more">

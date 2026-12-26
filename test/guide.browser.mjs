@@ -8,8 +8,12 @@ import { createRequire } from 'node:module'
 import { download, languages, promptFor, repository, version } from '../docs/install.js'
 import { messages } from '../docs/languages.js'
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
-const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined, headless: true })
+const engines = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
+const engine = process.env.GUIDE_BROWSER || 'chromium'
+const browser = await engines[engine].launch({
+  channel: engine === 'chromium' ? process.env.CHROME_CHANNEL || undefined : undefined,
+  headless: true,
+})
 let server
 
 // Serve the same files at both the project path and a dedicated hostname’s root.
@@ -44,7 +48,7 @@ async function check(url, locale, lang, width) {
     viewport: { width, height: width <= 390 ? 660 : 860 },
     reducedMotion: 'reduce',
     hasTouch: width <= 390,
-    isMobile: width <= 390,
+    isMobile: width <= 390 && engine !== 'firefox',
   })
   page.setDefaultTimeout(6000)
   page.setDefaultNavigationTimeout(30000)
@@ -76,8 +80,14 @@ async function check(url, locale, lang, width) {
   }
   const text = messages[lang]
   const prompt = promptFor(lang)
+  if (lang === 'zh-CN') {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.clock.install()
+  }
   await page.goto(url)
   await ready()
+  // Waiting must never move the user past an action, even with motion enabled.
+  if (lang === 'zh-CN') await page.clock.fastForward('00:30')
   assert.equal(await at('html').getAttribute('lang'), lang)
   assert.equal(await at('.intro [data-t="first"]').textContent(), text.first)
   assert.equal(await at('#language').inputValue(), 'auto')
@@ -87,24 +97,77 @@ async function check(url, locale, lang, width) {
   )
   assert.ok(await at('#overview').isVisible())
   assert.ok(await at('#install').isHidden())
-  assert.equal(await at('#toggle').getAttribute('aria-label'), text.play)
-  await fits('overview')
-  await at('[data-show="1"]').click()
-  await at('.walkthrough[data-step="1"] .review').waitFor()
+  assert.equal(await at('#toggle').count(), 0)
+  assert.ok(await at('#previous').isDisabled())
+  assert.equal(await at('#feedback span').textContent(), text.feedback)
+  const action = async (selector) => (width <= 390 ? at(selector).tap() : at(selector).click())
+  const scene = async (n) => {
+    await at('.walkthrough[data-step="' + n + '"]').waitFor()
+    assert.equal(await at('#current-step').textContent(), String(n + 1))
+    assert.equal(await at('[data-show="' + n + '"]').getAttribute('aria-pressed'), 'true')
+    assert.equal(
+      await at('#action').textContent(),
+      [text.discover, text.select, text.write, text.review, text.applied][n],
+    )
+    assert.equal(await at('#perspective').textContent(), n < 3 ? text.user : n === 3 ? text.owner : text.ai)
+    assert.equal(await at('#next span').textContent(), n === 4 ? text.again : text.next)
+    assert.equal(await at('#approve').isVisible(), n === 3)
+    assert.equal(await at('#feedback').isVisible(), n === 0)
+    await fits('demo ' + n)
+    const within = await page.evaluate(() => {
+      const root = document.querySelector('.scene').getBoundingClientRect()
+      const action = document.querySelector('#action').getBoundingClientRect()
+      return [...document.querySelectorAll('.stage > :not([hidden])')].every((node) => {
+        const r = node.getBoundingClientRect()
+        return (
+          r.top >= action.bottom && r.left >= root.left && r.right <= root.right && r.bottom <= root.bottom
+        )
+      })
+    })
+    assert.ok(within, lang + ' ' + n + ' scene boundaries')
+  }
+  await scene(0)
+  const original = await at('.target .play').boundingBox()
+  assert.equal(original.width, 28)
+  await action('#feedback')
+  if (lang === 'zh-CN') await page.clock.fastForward('00:30')
+  await scene(1)
+  if (width >= 1024) {
+    const bounds = await at('#select-play').boundingBox()
+    const x = bounds.x + bounds.width / 2,
+      y = bounds.y + bounds.height / 2
+    await page.mouse.move(x - 32, y - 33)
+    await page.mouse.down()
+    await page.mouse.move(x + 32, y + 33, { steps: 6 })
+    assert.ok((await at('#demo-box').boundingBox()).width > 60)
+    await page.mouse.up()
+  } else await action('#select-play')
+  await scene(2)
+  assert.equal(await at('#demo-note').inputValue(), text.note)
+  const custom = '▶ ' + text.note + ' <b>20</b>'
+  await at('#demo-note').fill(custom)
+  await action('#send')
+  await scene(3)
+  assert.equal(await at('#submitted').textContent(), custom)
+  assert.equal(await at('#submitted b').count(), 0)
   assert.equal(await at('#approve span').textContent(), text.approve)
-  await fits('review')
-  assert.equal(
-    await page.evaluate(
-      () =>
-        document.querySelector('.review').getBoundingClientRect().top >=
-        document.querySelector('.caption').getBoundingClientRect().bottom,
-    ),
-    true,
-    lang + ' demo caption',
-  )
-  await at('#approve').click()
-  await at('.walkthrough[data-step="2"] .success').waitFor()
-  await fits('success')
+  await action('#previous')
+  await scene(2)
+  assert.equal(await at('#demo-note').inputValue(), custom)
+  await at('#demo-note').press('Enter')
+  await scene(3)
+  await action('#approve')
+  await scene(4)
+  assert.equal((await at('.target .play').boundingBox()).width, original.width * 2)
+  assert.ok(await at('.success').isVisible())
+  for (let n = 0; n < 5; n++) {
+    await action('#next')
+    await scene(n)
+  }
+  await at('#next').press('ArrowLeft')
+  await scene(3)
+  await action('[data-show="2"]')
+  assert.equal(await at('#demo-note').inputValue(), text.note)
 
   await at('.intro .primary').click()
   await at('#ai').waitFor()
@@ -124,6 +187,11 @@ async function check(url, locale, lang, width) {
   assert.equal(await at('#manual .download').getAttribute('href'), download)
   assert.equal(await at('[data-t="manualOne"]').textContent(), text.manualOne)
   assert.match(await at('#manual').textContent(), /node connect\.mjs .*--open/)
+  await action('[data-os="windows"]')
+  assert.match(await at('#setup-command').textContent(), /--setup/)
+  assert.ok((await at('#open-command').textContent()).includes('C:\\Dev\\My App'))
+  await action('[data-os="unix"]')
+  assert.ok((await at('#setup-command').textContent()).includes('--entry index.html'))
   for (const doc of ['CONNECT', 'API', 'RUNNER']) {
     const href = await at('[data-doc="' + doc + '"]').getAttribute('href')
     assert.equal(href, repository + '/blob/v' + version + '/docs/' + doc + '.md')

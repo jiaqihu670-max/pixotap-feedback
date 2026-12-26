@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
+import { tempDirectory } from './temp.mjs'
 import { once } from 'node:events'
 import { Store } from '../lib/store.mjs'
 import { service } from '../server.mjs'
@@ -17,13 +17,9 @@ const report = (...notes) => ({
   viewport: { width: 375, height: 812 },
   notes: notes.length ? notes : [note()],
 })
-const dataDir = (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'pt-data-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  return dir
-}
+const dataDir = () => tempDirectory('pt-data-')
 function setup(t, options = {}) {
-  const db = new Store(dataDir(t), options)
+  const db = new Store(dataDir(), options)
   t.after(() => db.close())
   return db
 }
@@ -160,7 +156,7 @@ test('stale approvals cannot include new feedback, retries do not duplicate note
   assert.throws(() => db.decide(before), { status: 409 })
 })
 test('auto applies to subsequent reports only, is durable across restart, and can be disabled', (t) => {
-  const dir = dataDir(t)
+  const dir = dataDir()
   let now = 5000
   const options = { clock: () => now, delay: 3000, runner: true }
   const db = new Store(dir, options)
@@ -304,7 +300,7 @@ test('public capture, author and runner endpoints are separated', async (t) => {
   const adminToken = randomUUID()
   const runnerToken = randomUUID()
   const { server } = service({
-    dir: dataDir(t),
+    dir: dataDir(),
     adminToken,
     runnerToken,
     publicUrl: 'https://inbox.example',
@@ -312,7 +308,7 @@ test('public capture, author and runner endpoints are separated', async (t) => {
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise((done) => server.close(done)))
   const base = 'http://127.0.0.1:' + server.address().port
   const call = (path, headers = {}, body) =>
     fetch(base + '/api/' + path, {
@@ -353,10 +349,10 @@ test('public capture, author and runner endpoints are separated', async (t) => {
 })
 test('network listener needs credentials, forwarded local requests are denied', async (t) => {
   assert.throws(() => service({ host: '0.0.0.0' }), /Network mode/)
-  const { server } = service({ dir: dataDir(t), adminToken: randomUUID(), rate: 1 })
+  const { server } = service({ dir: dataDir(), adminToken: randomUUID(), rate: 1 })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise((done) => server.close(done)))
   const base = 'http://127.0.0.1:' + server.address().port
   const headers = { 'X-PixoTap': 'author', 'X-Forwarded-For': '10.0.0.1' }
   assert.equal((await fetch(base + '/api/admin/state', { headers })).status, 403)
@@ -370,7 +366,7 @@ test('network listener needs credentials, forwarded local requests are denied', 
 })
 
 test('adding a runner never dispatches an older file-only approval', (t) => {
-  const dir = dataDir(t)
+  const dir = dataDir()
   const db = new Store(dir)
   db.submit(report())
   const id = db.decide(decision(db))
@@ -385,7 +381,7 @@ test('adding a runner never dispatches an older file-only approval', (t) => {
 })
 test('changing runner availability pauses automation and returns unbatched notes for review', (t) => {
   for (const runner of [false, true]) {
-    const dir = dataDir(t)
+    const dir = dataDir()
     const db = new Store(dir, { runner, delay: 0 })
     db.toggle(true)
     db.submit(report())
@@ -401,7 +397,7 @@ test('changing runner availability pauses automation and returns unbatched notes
   }
 })
 test('stale review and automation dialogs cannot authorize a newly enabled runner', (t) => {
-  const dir = dataDir(t)
+  const dir = dataDir()
   const db = new Store(dir)
   db.submit(report())
   const previous = decision(db)
@@ -417,7 +413,7 @@ test('stale review and automation dialogs cannot authorize a newly enabled runne
 })
 test('legacy queues without a runner setting can continue file delivery only', (t) => {
   for (const runner of [false, true]) {
-    const dir = dataDir(t)
+    const dir = dataDir()
     const db = new Store(dir)
     db.toggle(true)
     db.submit(report())

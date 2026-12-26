@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync, readFileSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { tmpdir } from 'node:os'
+import { tempDirectory } from './temp.mjs'
 import { once } from 'node:events'
 import { execute, runOnce, validate } from '../runner.mjs'
 import { service } from '../server.mjs'
@@ -32,8 +32,7 @@ const testPlayer = [
 ]
 const task = () => ({ id: randomUUID(), markdown: 'Please make play larger' })
 function project(t) {
-  const root = mkdtempSync(join(tmpdir(), 'pt-test-'))
-  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const root = tempDirectory('pt-test-')
   const repo = join(root, 'my app')
   mkdirSync(repo)
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
@@ -93,7 +92,7 @@ test('automatic queue to runner to tested local fast-forward, once only', async 
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise((done) => server.close(done)))
   config.mode = 'fast-forward'
   config.service = 'http://127.0.0.1:' + server.address().port
   store.toggle(true)
@@ -119,7 +118,7 @@ test('transient completion failures never repeat the claim or run the agent agai
   const { server, store } = service({ dir: join(root, 'db'), adminToken: randomUUID(), runnerToken })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise((done) => server.close(done)))
   config.service = 'http://127.0.0.1:' + server.address().port
   store.submit({
     id: randomUUID(),

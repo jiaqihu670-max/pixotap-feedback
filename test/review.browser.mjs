@@ -70,9 +70,9 @@ const submit = (target, text) =>
 const state = () => instance.store.state()
 const origin = () => 'http://127.0.0.1:' + port
 
-async function openReview(width = 1200, hash = 'review', locale = 'zh-CN') {
+async function openReview(width = 1200, hash = 'review', locale = 'zh-CN', hasTouch = false) {
   if (page) await page.close()
-  page = await browser.newPage({ viewport: { width, height: 830 }, locale })
+  page = await browser.newPage({ viewport: { width, height: 830 }, locale, hasTouch })
   if (seedAuthor) {
     await page.addInitScript(
       ({ origin, key }) => {
@@ -237,6 +237,61 @@ async function dashboardLocale() {
     await locate('#copy-prompt').waitFor()
   }
   console.log('PASS nine dashboard languages, sign-in, approval, setup and persistent selection')
+}
+
+async function touchDashboard() {
+  const key = randomUUID()
+  await restart({
+    dataDir: 'touch',
+    adminToken: key,
+    requireApproval: true,
+    runner: true,
+    codex: { project: 'Notes', mode: 'branch', files: ['index.html'] },
+  })
+  submit('play', 'Make the play button larger')
+  submit('save', 'Make the save button larger')
+  await openReview(320, 'review', 'de-DE', true)
+  await locate('input[name=key]').fill(key)
+  await locate('.login button').tap()
+  await locate('#approve').waitFor()
+  const summary = locate('#review-summary summary')
+  assert.equal(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth), true, 'summary fits')
+  await summary.tap()
+  await item(0).locator('h3').tap()
+  assert.deepEqual(await selection(), [false, true])
+  await locate('#language').selectOption('fr')
+  await page.setViewportSize({ width: 390, height: 664 })
+  const first = item(0)
+  const tools = await first.locator('.proposal-tools').boundingBox()
+  const original = await first.locator('.originals summary').boundingBox()
+  assert.ok(original.y >= tools.y + tools.height - 1, 'full row for the original comment on narrow screens')
+  await page.setViewportSize({ width: 667, height: 320 })
+  await item(1).locator('.edit').tap()
+  await locate('dialog textarea').waitFor()
+  assert.equal(
+    await locate('#save').evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+    }),
+    true,
+    'save is reachable in landscape',
+  )
+  await locate('#save').tap()
+  await page.setViewportSize({ width: 768, height: 1024 })
+  await locate('#approve').tap()
+  await locate('#agree').tap()
+  await locate('#download').waitFor()
+  assert.equal(payloads.at(-1).ids.length, 1)
+  await locate('dialog .plain').tap()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await locate('[data-tab=history]').tap()
+  await locate('.history').tap()
+  await locate('#download').waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await locate('dialog .plain').tap()
+  await locate('#exit').tap()
+  await locate('input[name=key]').waitFor()
+  console.log('PASS touch sign-in, multi-proposal selection, landscape editing, tablet approval and history')
 }
 
 async function activationAndDraftRecovery() {
@@ -608,6 +663,7 @@ try {
   await widgetPositions()
   await protectedDashboard()
   await dashboardLocale()
+  await touchDashboard()
   await activationAndDraftRecovery()
   assert.deepEqual(errors, [])
 } finally {

@@ -20,6 +20,7 @@ import { service } from './server.mjs'
 import { runOnce, validate } from './runner.mjs'
 import { localAuthor, privateDirectory } from './lib/author.mjs'
 import { check } from './lib/plan.mjs'
+import { commandFor, gitPath } from './lib/platform.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const origin = 'http://127.0.0.1:4178'
@@ -38,7 +39,11 @@ const agent = [
   '-',
 ]
 const git = (cwd, ...args) =>
-  execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  execFileSync(commandFor(['git'])[0], args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
 
 // Initialize exactly once. Reopening the launcher never overwrites the user's approved changes.
 export function initPlayer(home) {
@@ -80,7 +85,8 @@ export function initPlayer(home) {
 
 export function configuration(home, project) {
   const selected = project || initPlayer(home)
-  const { base, mode, files, test, timeoutSeconds } = selected
+  const { base, mode, test, timeoutSeconds } = selected
+  const files = Array.isArray(selected.files) ? selected.files.map((file) => gitPath(file)) : selected.files
   const repo = realpathSync(selected.repo)
   const config = { repo, base, mode, files, test, timeoutSeconds, service: origin, agent, quiet: true }
   validate(config)
@@ -143,12 +149,13 @@ async function listen(server, port) {
 
 export function checkLogin() {
   try {
-    execFileSync('codex', ['login', 'status'], { stdio: 'ignore', timeout: 15000 })
+    const [file, ...args] = commandFor(['codex', 'login', 'status'])
+    execFileSync(file, args, { stdio: 'ignore', timeout: 15000, windowsHide: true })
   } catch {
     throw new Error('请安装 Codex CLI 并执行 codex login，然后重新启动。')
   }
 }
-export async function launch({ config, codex, dir, adminToken }) {
+export async function launch({ config, codex, dir, adminToken, stopRequested }) {
   const endpoint = new URL(config.service)
   check(endpoint.hostname === '127.0.0.1' && endpoint.protocol === 'http:' && endpoint.port, 'Local use only')
   const runnerToken = randomBytes(32).toString('hex')
@@ -177,7 +184,7 @@ export async function launch({ config, codex, dir, adminToken }) {
     )
     console.log('本地项目', config.repo, '·', config.base, '·', config.mode)
     if (player) console.log('播放器', preview)
-    while (!stop) {
+    while (!stop && !stopRequested?.()) {
       try {
         const result = await runOnce(config, runnerToken)
         if (result) console.log(result.status, result.result)
@@ -192,6 +199,7 @@ export async function launch({ config, codex, dir, adminToken }) {
   }
 }
 export function localConfiguration(home, project) {
+  if (!project && process.platform === 'win32') privateDirectory(home, true)
   const session = configuration(home, project)
   if (!project) return session // bundled demo only
   const repo = session.config.repo
@@ -202,7 +210,9 @@ export function localConfiguration(home, project) {
 
 async function main() {
   process.umask(0o077)
-  const project = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : null
+  const project = process.argv[2]
+    ? JSON.parse(readFileSync(process.argv[2], 'utf8').replace(/^\uFEFF/, ''))
+    : null
   checkLogin()
   const session = localConfiguration(join(root, '.codex-local'), project)
   if (session.authorKeyFile) console.log('作者密钥文件（仅本机）', session.authorKeyFile)

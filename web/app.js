@@ -357,7 +357,7 @@ function demo() {
     <footer class="demo-foot"><span><i></i>${t('本地演示', 'Local demo')} <em>·</em> ${t('审批通过后，回到这里查看变化', 'Come back after approval to see your changes')}</span>
     <button class="link" id="reset" ${Object.keys(state.player).length ? '' : 'hidden'}>${icon('undo', 15)}${t('还原播放器', 'Reset player')}</button>
     <a class="link" href="#install">${icon('code', 17)}${t('在我的应用里接入', 'Add to my app')} ${icon('arrow', 16)}</a></footer>
-    <div class="pointer-note">${t('点这里试试', 'Try it here')}<svg width="67" height="35" viewBox="0 0 67 35" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4q26 39 62 15m-13-2 13 2-6 11"/></svg></div>`
+    <div class="pointer-note">${t('点这里试试', 'Try it here')}<svg width="46" height="35" viewBox="0 0 46 35" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5q30-6 35 26m-12-7 12 7 6-12"/></svg></div>`
   deck = player($('.player'), icon, state.player)
   const sdk = document.createElement('script')
   sdk.dataset.page = '/player'
@@ -409,7 +409,8 @@ function install(manual) {
     <h2><b>2</b>${t('把反馈入口放在你想要的位置', 'Place the feedback icon')}</h2><p>${t('直接在 &lt;/body&gt; 前放入这行代码，图标将悬浮在右下角。发布时换成自己的 HTTPS 地址，并在服务端配置允许提交的来源。', 'Add this script before &lt;/body&gt; to float the icon at the bottom right. In production use your own HTTPS URL and configure allowed origins on your server.')}</p>
     ${block(snippet)}
     <p>${t('自定义位置时，改用下面这段。把按钮移到工具栏、侧边栏或菜单里。已有按钮只需加上 data-pixotap-trigger。脚本每页只加载一次。', 'To place the button in a toolbar, sidebar or menu, use this snippet instead. Add data-pixotap-trigger to an existing button. Load the script only once per page.')}</p>
-    ${block('<button type="button" data-pixotap-trigger>\n  <img src="' + code + '/pixotap.png" width="36" height="36" alt="' + t('给开发者反馈', 'Send feedback') + '">\n</button>\n<script defer src="' + code + '/pixotap.js" data-position="manual"></script>')}
+    ${block('<button type="button" data-pixotap-trigger>\n  <img src="' + code + '/pixotap.png" width="24" height="24" alt=""> ' + t('给开发者反馈', 'Send feedback') + '\n</button>\n<script defer src="' + code + '/pixotap.js" data-position="manual"></script>')}
+    <p>Windows WPF · <a href="/native/PixoTapFeedback.Wpf.cs" download>PixoTapFeedback.Wpf.cs</a><br>Android · <a href="/native/PixoTapFeedback.java" download>PixoTapFeedback.java</a></p>
     <p><a href="/pixotap.png" download="pixotap.png">${t('下载透明图标', 'Download transparent icon')}</a> · ${t('SwiftUI 项目加入', 'For SwiftUI add')} <a href="/native/PixoTapFeedback.swift" download>PixoTapFeedback.swift</a> ${t('和名为 pixotap 的图片。在自定义位置放入按钮，将同一份状态传给根视图。其他平台可按', 'and an image named pixotap. Place the button anywhere and share its state with the root view. For other platforms use the ')}<a href="/docs/API.md" target="_blank" rel="noreferrer">${t('提交接口', 'submission API')}</a>${t('接入。', '.')}</p>
     ${block('@State private var showFeedback = false\n\n// ' + t('工具栏或页面任意位置', 'Anywhere in your view') + '\nPixoTapFeedbackButton(isPresented: $showFeedback, size: 28)\n\n// ' + t('页面根视图', 'Root view') + '\nPlayerView().pixoTapFeedback(\n    baseURL: URL(string: "' + code + '")!, page: "/player",\n    isPresented: $showFeedback, showsFloatingButton: false\n)')}
     <p>${t('为重要控件加上稳定标识，方便把不同用户的意见归到一起。', 'Give important controls stable IDs to group related feedback from different users.')}</p>${block('<button data-pixotap="play"' + t('>播放<', '>Play<') + '/button>')}
@@ -489,9 +490,11 @@ function group(g, canEdit) {
       : t('反馈已更新，请重新核对原始建议。', 'Feedback changed. Review the original comments again.')
     : ''
   const singleActions = canEdit && state.pending.length > 1
+  const title = escape(display.summary)
   return `<article class="proposal${canEdit ? ' pending-proposal' : ''}">
-    <div class="row">${canEdit ? `<input type="checkbox" name="group" value="${g.id}" aria-label="${t('选择此方案', 'Select proposal')}" ${draft.selected ? 'checked' : ''}>` : ''}
-    <h3>${escape(display.summary)}</h3><span class="tag">${units(g.reports, '份反馈', 'report')}</span></div>
+    <div class="row">
+    <h3>${canEdit ? `<label><input type="checkbox" name="group" value="${g.id}" aria-label="${t('选择此方案', 'Select proposal')} ${title}" ${draft.selected ? 'checked' : ''}>${title}</label>` : title}</h3>
+    <span class="tag">${units(g.reports, '份反馈', 'report')}</span></div>
     <div class="details">
     ${hint ? `<p class="review-hint">${hint}</p>` : ''}
     <p class="change">${escape(change)}</p>

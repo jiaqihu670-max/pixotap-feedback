@@ -24,6 +24,8 @@ const assets = new Map(
     ['/docs/API.md', 'text/plain', 'docs/API.md'],
     ['/docs/RUNNER.md', 'text/plain', 'docs/RUNNER.md'],
     ['/native/PixoTapFeedback.swift', 'text/plain', 'native/PixoTapFeedback.swift'],
+    ['/native/PixoTapFeedback.Wpf.cs', 'text/plain', 'native/PixoTapFeedback.Wpf.cs'],
+    ['/native/PixoTapFeedback.java', 'text/plain', 'native/PixoTapFeedback.java'],
   ].map(([path, type, source]) => [
     path,
     {

@@ -6,10 +6,30 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
 import { check } from './lib/plan.mjs'
+import { commandFor, gitPath } from './lib/platform.mjs'
 
 function environment() {
   const { PATH, HOME, USER, SystemRoot, TEMP, TMP, TMPDIR, USERPROFILE, LANG } = process.env
+  const windows = {}
+  if (process.platform === 'win32') {
+    for (const key of [
+      'APPDATA',
+      'LOCALAPPDATA',
+      'ProgramFiles',
+      'ProgramFiles(x86)',
+      'ProgramData',
+      'WINDIR',
+      'ComSpec',
+      'PATHEXT',
+      'HOMEDRIVE',
+      'HOMEPATH',
+      'USERNAME',
+      'PROCESSOR_ARCHITECTURE',
+    ])
+      windows[key] = process.env[key]
+  }
   return {
+    ...windows,
     PATH,
     HOME,
     USER,
@@ -24,7 +44,7 @@ function environment() {
   }
 }
 function git(cwd, ...args) {
-  return execFileSync('git', args, {
+  return execFileSync(commandFor(['git'])[0], args, {
     cwd,
     env: environment(),
     encoding: 'utf8',
@@ -36,7 +56,9 @@ function command(argv, cwd, input, config) {
   return new Promise((resolve, reject) => {
     const env = environment()
     for (const name of (input && config.passEnv) || []) env[name] = process.env[name]
-    const child = spawn(argv[0], argv.slice(1), {
+    const [file, ...args] = commandFor(argv)
+    const child = spawn(file, args, {
+      windowsHide: true,
       cwd,
       env,
       shell: false,
@@ -57,6 +79,17 @@ function command(argv, cwd, input, config) {
     child.stdin.end(input)
   })
 }
+
+function uiFile(file) {
+  if (typeof file !== 'string') return false
+  const parts = file.split('/')
+  if (!parts.every((part) => /^[\p{L}\p{N}_-][\p{L}\p{N}\p{M}_. -]*$/u.test(part))) return false
+  const name = parts.at(-1)
+  return (
+    /\.(?:css|scss|html|jsx?|tsx?|vue|svelte|swift|kt|dart|[Ww]pf\.cs|a?xaml(?:\.cs)?)$/u.test(name) ||
+    /^(?:PixoTapFeedback|(?:[\p{L}_][\p{L}\p{N}\p{M}_]*)?(?:Activity|Fragment))\.java$/u.test(name)
+  )
+}
 export function validate(config) {
   const url = new URL(config.service)
   check(
@@ -71,15 +104,7 @@ export function validate(config) {
     'Specify repo and base branch',
   )
   check(
-    Array.isArray(config.files) &&
-      config.files.length > 0 &&
-      config.files.every(
-        (file) =>
-          typeof file === 'string' &&
-          /^(?:[\p{L}\p{N}_-][\p{L}\p{N}\p{M}_. -]*\/)*[\p{L}\p{N}_-][\p{L}\p{N}\p{M}_. -]*\.(?:css|scss|html|jsx?|tsx?|vue|svelte|swift|kt|dart)$/u.test(
-            file,
-          ),
-      ),
+    Array.isArray(config.files) && config.files.length > 0 && config.files.every(uiFile),
     'List exact, tracked UI files',
   )
   for (const argv of [config.agent, config.test])
@@ -175,7 +200,7 @@ export async function execute(config, job) {
     git(repo, 'merge', '--ff-only', commit)
     return { status: 'applied', result: config.base + ' · ' + commit }
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
   }
 }
 export async function runOnce(config, token) {
@@ -230,7 +255,10 @@ export async function runOnce(config, token) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  const config = JSON.parse(readFileSync(process.argv[2] || 'runner.local.json', 'utf8'))
+  const config = JSON.parse(
+    readFileSync(process.argv[2] || 'runner.local.json', 'utf8').replace(/^\uFEFF/, ''),
+  )
+  if (Array.isArray(config.files)) config.files = config.files.map((file) => gitPath(file))
   validate(config)
   const once = process.argv.includes('--once')
   const token = process.env.PIXOTAP_RUNNER_TOKEN

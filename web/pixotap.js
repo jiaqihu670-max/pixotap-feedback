@@ -7,6 +7,7 @@
   const base = new URL(options.endpoint || script.src, location.href).origin
   const messages = {
     en: {
+      badge: 'Feedback',
       launch: 'Send feedback',
       edit: 'Edit pin',
       select: 'Drag an area or tap a control',
@@ -29,6 +30,7 @@
       retry: 'Retry',
     },
     'zh-Hans': {
+      badge: '反馈',
       launch: '给开发者反馈',
       edit: '编辑标记',
       select: '拖动框选，或点选控件',
@@ -51,6 +53,7 @@
       retry: '重试',
     },
     'zh-Hant': {
+      badge: '回饋',
       launch: '提供意見回饋',
       edit: '編輯標記',
       select: '拖曳框選，或點選控制項',
@@ -73,6 +76,7 @@
       retry: '重試',
     },
     ja: {
+      badge: 'フィードバック',
       launch: 'フィードバックを送信',
       edit: 'マークを編集',
       select: '範囲をドラッグするか、項目をタップ',
@@ -95,6 +99,7 @@
       retry: '再試行',
     },
     ko: {
+      badge: '의견 보내기',
       launch: '의견 보내기',
       edit: '표시 편집',
       select: '영역을 드래그하거나 항목을 탭하세요',
@@ -117,6 +122,7 @@
       retry: '다시 시도',
     },
     es: {
+      badge: 'Comentarios',
       launch: 'Enviar comentarios',
       edit: 'Editar marca',
       select: 'Arrastra para marcar un área o toca un elemento',
@@ -140,6 +146,7 @@
       retry: 'Reintentar',
     },
     fr: {
+      badge: 'Mon avis',
       launch: 'Donner mon avis',
       edit: 'Modifier le repère',
       select: 'Tracez un cadre ou touchez un élément',
@@ -163,6 +170,7 @@
       retry: 'Réessayer',
     },
     de: {
+      badge: 'Feedback',
       launch: 'Feedback geben',
       edit: 'Markierung bearbeiten',
       select: 'Bereich aufziehen oder Element antippen',
@@ -185,6 +193,7 @@
       retry: 'Erneut versuchen',
     },
     pt: {
+      badge: 'Feedback',
       launch: 'Enviar feedback',
       edit: 'Editar marcação',
       select: 'Arraste para marcar uma área ou toque num item',
@@ -235,29 +244,34 @@
   if (script.nonce) style.nonce = script.nonce
   style.textContent = `
     *{box-sizing:border-box} [hidden]{display:none!important}
-    .ui{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:normal;color:#21221f;direction:ltr;text-align:left}
+    .ui{--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:normal;color:#21221f;direction:ltr;text-align:left;color-scheme:light}
     button,textarea{font:inherit;color:inherit;pointer-events:auto}button{border:0;cursor:pointer;background:none;font-weight:550;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;padding:8px 12px;gap:6px;white-space:nowrap}
     button:hover{background:#edf0eb}button:focus-visible,textarea:focus-visible{outline:3px solid #f19b70;outline-offset:2px}
     button:disabled{cursor:default;opacity:.45}
-    .launch{--gap:24px;position:fixed;right:max(var(--gap),env(safe-area-inset-right));bottom:max(var(--gap),env(safe-area-inset-bottom));background:transparent;padding:0;width:60px;height:60px;transition:transform .2s}
-    .launch:hover{background:transparent;transform:translateY(-3px)}
-    .launch img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 5px #15191826)}
-    .launch.left{left:max(var(--gap),env(safe-area-inset-left));right:auto}
-    .launch.top{top:max(var(--gap),env(safe-area-inset-top));bottom:auto}
+    .launch{--gap:20px;--x:calc(var(--gap) + var(--pixotap-offset-x,0px));--y:calc(var(--gap) + var(--pixotap-offset-y,0px) + var(--avoid,0px));position:fixed;right:calc(var(--x) + var(--r));bottom:calc(var(--y) + var(--b));min-height:44px;max-width:calc(100% - var(--l) - var(--r) - 2 * var(--gap));padding:6px 14px 6px 10px;gap:7px;border-radius:24px;border:1px solid #1e29231f;background:white;box-shadow:0 3px 14px #101b2614,0 1px 3px #101b260d;font-weight:600;line-height:1.3;transition:box-shadow .16s;touch-action:manipulation}
+    .launch:hover{background:white;box-shadow:0 4px 16px #101b2626,0 1px 3px #101b2614}
+    .launch:active{background:#f4f5f4}
+    .launch img{display:block;width:25px;height:25px;object-fit:contain;flex:none}
+    .launch span{white-space:normal;overflow-wrap:anywhere}
+    .launch.icon-only{width:44px;padding:6px}
+    .launch.icon-only img{width:28px;height:28px}
+    .launch.left{left:calc(var(--x) + var(--l));right:auto}
+    .launch.top{top:calc(var(--y) + var(--t));bottom:auto}
     .layer{position:fixed;inset:0;pointer-events:auto;cursor:crosshair;background:#10241e29;touch-action:none;user-select:none;overscroll-behavior:none}
     .layer.blocked{cursor:default}
     .layer.edit{cursor:default;background:#14221f4d}
     .toolbar,.form,.message{pointer-events:auto;position:fixed;background:#fff;padding:16px;border:1px solid #1d252419;box-shadow:0 12px 55px #1b292631,0 2px 6px #1b292616;border-radius:18px;cursor:auto}
-    .toolbar,.message{left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 16px);background:#202622;color:#fff;padding:9px 12px 9px 18px;border-radius:15px;top:max(14px,env(safe-area-inset-top));font-size:13px}
+    .toolbar,.message{left:var(--l);right:var(--r);margin-inline:auto;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - var(--l) - var(--r) - 16px);background:#202622;color:#fff;padding:9px 12px 9px 18px;border-radius:15px;top:calc(12px + var(--t));font-size:13px;overflow-wrap:anywhere}
     .toolbar button:hover,.toolbar button{background:#ffffff21;padding:5px 9px}
-    .toolbar.below{top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
-    .message{top:auto;bottom:26px;padding:13px 20px}
+    .toolbar button:first-of-type{white-space:normal;min-width:0}
+    .toolbar.below{top:auto;bottom:calc(12px + var(--b))}
+    .message{top:auto;bottom:calc(80px + var(--b));padding:13px 20px;pointer-events:none}
     .box{position:fixed;border:2px solid #ff693e;border-radius:7px;box-shadow:0 0 0 1px #fff9,inset 0 0 0 1px #fff9;background:#ff844328;pointer-events:none}
     .hover{border:2px dashed #ff693e;background:#fff2}
     .num{display:grid;place-items:center;border-radius:30px;min-width:24px;height:24px;padding:0 6px;font-size:12px;font-weight:700;background:#dc4820;color:#fff;box-shadow:0 0 0 2px white}
     .box .num{position:absolute;top:-6px;left:-6px}
     .box .num:hover{background:#b43313}
-    .form{width:min(354px,calc(100% - 20px));max-height:calc(100dvh - 20px);overflow:auto}
+    .form{width:354px;max-width:calc(100% - var(--l) - var(--r) - 20px);max-height:calc(100dvh - var(--t) - var(--b) - 20px);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
     .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.line button{white-space:normal}.line b{flex:1}.close{font-size:20px;line-height:1;padding:4px 6px}
     textarea{display:block;width:100%;min-height:88px;padding:10px 11px;margin:13px 0 9px;border:1px solid #dedfdb;border-radius:10px;background:#fafaf8;resize:vertical;user-select:text}
     textarea:focus{outline:2px solid #567b6c;outline-offset:0}
@@ -265,7 +279,9 @@
     .error{color:#ad3513;font-size:13px;margin:8px 0}
     .send{margin-left:auto;background:#202622;color:white}.send:hover{background:#39453e}
     .more{background:#f2f3ef}.remove{padding:6px;color:#656b65;font-size:13px}
-    @media(max-width:540px){.launch{width:54px;height:54px;--gap:16px}.toolbar{display:grid;grid-template-columns:1fr auto auto;gap:6px;padding:8px 10px;font-size:12px}.toolbar span{grid-column:1/-1;text-align:center}.form{padding:13px}textarea{font-size:16px}.line{gap:5px}.line button{padding:8px}.num{min-width:24px}}
+    @media(max-width:540px){.launch{--gap:14px}.toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;padding:8px 10px;font-size:13px}.toolbar span{grid-column:1/-1;text-align:center}.form{padding:13px}textarea{font-size:16px}.line{gap:5px}.line button{padding:8px}}
+    @media(any-pointer:coarse){.line button,.toolbar button{min-width:44px;min-height:44px}textarea{font-size:16px}.box button.num{min-width:32px;height:32px}}
+    @media(max-height:450px){.form{padding:10px}.hint{margin-bottom:6px}textarea{min-height:56px;margin:6px 0}}
     @media(prefers-reduced-motion:reduce){.launch{transition:none}}
   `
   const ui = document.createElement('div')
@@ -340,7 +356,10 @@
   const manual = position === 'manual'
   const launch = button(
     ui,
-    'launch' + (position.endsWith('left') ? ' left' : '') + (position.startsWith('top') ? ' top' : ''),
+    'launch' +
+      (position.endsWith('left') ? ' left' : '') +
+      (position.startsWith('top') ? ' top' : '') +
+      (options.iconOnly === 'true' ? ' icon-only' : ''),
     '',
     open,
   )
@@ -349,12 +368,38 @@
   icon.alt = ''
   icon.referrerPolicy = 'no-referrer'
   icon.src = base + '/pixotap.png'
+  const badge = options.iconOnly !== 'true' && draw(launch, 'span')
+  // The default corner often contains a bottom tab bar or a fixed action. Inspect
+  // only the space we need, and leave an explicitly positioned control alone.
+  let placementFrame
+  function placeLaunch() {
+    if (launch.hidden || options.position || !window.requestAnimationFrame || placementFrame) return
+    placementFrame = window.requestAnimationFrame(() => {
+      placementFrame = null
+      if (launch.hidden || !host.isConnected) return
+      launch.style.removeProperty('--avoid')
+      if (getComputedStyle(launch).getPropertyValue('--pixotap-offset-y').trim()) return
+      const rect = launch.getBoundingClientRect()
+      let bottom = rect.bottom
+      for (const x of [rect.left + 4, rect.left + rect.width / 2, rect.right - 4]) {
+        for (const y of [rect.top + 4, rect.bottom - 4]) {
+          for (const el of document.elementsFromPoint(x, y)) {
+            if (el === host || !['fixed', 'sticky'].includes(getComputedStyle(el).position)) continue
+            const edge = el.getBoundingClientRect().top
+            if (edge >= innerHeight / 2 && edge > rect.height + 24) bottom = Math.min(bottom, edge - 12)
+          }
+        }
+      }
+      if (bottom < rect.bottom) launch.style.setProperty('--avoid', rect.bottom - bottom + 'px')
+    })
+  }
   const panel = draw(ui, 'div')
   panel.setAttribute('role', 'dialog')
   function localize() {
     // Re-read the host language on open, including after in-app changes.
     ui.lang = language()
     t = messages[ui.lang]
+    if (badge) badge.textContent = t.badge
     launch.title = 'PixoTap · ' + t.launch
     launch.setAttribute('aria-label', launch.title)
     panel.setAttribute('aria-label', t.launch)
@@ -444,7 +489,7 @@
     localize()
     active = true
     notice?.remove()
-    previousFocus = document.activeElement
+    previousFocus = root.activeElement || document.activeElement
     oldOverflow = document.documentElement.style.overflow
     document.documentElement.style.overflow = 'hidden'
     host.setAttribute('data-active', '')
@@ -456,6 +501,9 @@
     boxes = draw(panel, 'div')
     bar = draw(panel, 'div', 'toolbar')
     form = draw(panel, 'div', 'form')
+    // WebKit may retarget the synthetic click after a tap to a newly rendered
+    // editor action under the finger (including Remove). The pointer already chose a region.
+    area.addEventListener('touchend', (event) => event.preventDefault(), { passive: false })
     area.onpointerdown = (e) => {
       if (edit >= 0 || !e.isPrimary || e.button !== 0 || !canMark()) return
       if (!notes.length) captureView()
@@ -516,6 +564,7 @@
     panel.hidden = true
     host.removeAttribute('data-active')
     launch.hidden = manual
+    placeLaunch()
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
   }
   function onKey(e) {
@@ -657,12 +706,17 @@
     if (!active || edit < 0) return
     const [x, y, w, h] = notes[edit].rect
     const view = window.visualViewport
-    const low = (view?.offsetTop || 0) + 10
-    const high = low + (view?.height || innerHeight) - 20
+    const css = getComputedStyle(ui)
+    const inset = (name) => (parseFloat(css.getPropertyValue(name)) || 0) + 10
+    const low = (view?.offsetTop || 0) + inset('--t')
+    const high = (view?.offsetTop || 0) + (view?.height || innerHeight) - inset('--b')
+    const start = (view?.offsetLeft || 0) + inset('--l')
+    const end = (view?.offsetLeft || 0) + (view?.width || innerWidth) - inset('--r')
     form.style.maxHeight = high - low + 'px'
+    form.style.maxWidth = end - start + 'px'
     const left = Math.min(
-      innerWidth - form.offsetWidth - 10,
-      Math.max(10, (x + w / 2) * innerWidth - form.offsetWidth / 2),
+      end - form.offsetWidth,
+      Math.max(start, (x + w / 2) * innerWidth - form.offsetWidth / 2),
     )
     const below = (y + h) * innerHeight + 14
     const above = y * innerHeight - form.offsetHeight - 14
@@ -682,6 +736,11 @@
   function mount() {
     document.body.append(host)
     document.addEventListener('click', trigger)
+    placeLaunch()
+    const events = ['load', 'resize', 'scrollend']
+    if (!options.position) {
+      for (const event of events) window.addEventListener?.(event, placeLaunch)
+    }
     window.PixoTapFeedback = {
       open,
       close,
@@ -689,6 +748,8 @@
         if (sending) return
         close()
         document.removeEventListener('click', trigger)
+        for (const event of events) window.removeEventListener(event, placeLaunch)
+        if (placementFrame) window.cancelAnimationFrame(placementFrame)
         host.remove()
         delete window.PixoTapFeedback
       },

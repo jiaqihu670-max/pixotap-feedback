@@ -43,6 +43,44 @@ Generate each secret separately, for example with `node -p "require('node:crypto
 - The service stores reports, decisions and briefs until you remove the data. Define retention and user disclosure before rollout. Back up the data directory with the service stopped or with SQLite-aware tools. Do not publish feedback, databases or customer screenshots in GitHub issues.
 - Use one persistent process. Large inboxes require additional pagination and capacity planning. The dashboard shows the latest 100 decisions plus older ready, running and failed jobs. Brief files remain on disk.
 
+## Platforms
+
+Use the public feedback origin for **your** application. The PixoTap guide does not collect your reports. Keep all author and worker credentials out of the app. For users on other devices, use an HTTPS inbox they can reach. A loopback URL is only useful when the inbox runs on that same device.
+
+| Host | Feedback entry |
+| --- | --- |
+| Windows, macOS, Linux, ChromeOS, iPhone, iPad and Android browsers | [Web widget](#web-integration), with pointer, touch and keyboard controls |
+| Electron, WebView2, WKWebView and Android WebView | Same widget on an HTTP(S) page with an allowed origin. For local files, use an app-owned native bridge with a fixed destination. |
+| Native Windows WPF | [WPF control](#windows-wpf) |
+| macOS 14+, iOS and iPadOS 17+ SwiftUI | [Root modifier](../README.md#swiftui) |
+| Native Android Activity | [Android control](#android-activity) |
+| Other native UI frameworks | Implement selection using the host framework. [Send a report](#send-a-report) from a trusted client. |
+
+Only the creator needs a development environment for automatic fixes. The launcher is intended for Windows with PowerShell and NTFS, macOS and Linux. See [PowerShell setup](CONNECT.md#windows-powershell). Users can give feedback from a phone without installing any development tools.
+
+### Windows WPF
+
+Add [PixoTapFeedback.Wpf.cs](../native/PixoTapFeedback.Wpf.cs) to your .NET WPF project. Copy [pixotap.png](../web/pixotap.png) to `web/pixotap.png` with Build Action **Resource**. After initializing the window, attach to a named root Grid that covers the full client area.
+
+~~~csharp
+var feedback = PixoTap.PixoTapFeedback.Attach(
+    RootGrid, "https://feedback.example.org", "/orders", "1.0");
+Closed += (_, _) => feedback.Dispose();
+~~~
+
+Adjust `inset`, `horizontal` and `vertical` to avoid other controls. `feedback.Open()` also opens the selection overlay. Use a static page ID and test dragging, cancelling, retrying and keyboard submission at your users' display scale.
+
+### Android Activity
+
+For Android 7.0+ (API 24, Java 8), add [PixoTapFeedback.java](../native/PixoTapFeedback.java) to the application package, setting the package declaration to match. Supply [pixotap.png](../web/pixotap.png) in `res/drawable-nodpi`. Declare `android.permission.INTERNET` in the manifest. Call the following after `setContentView` and detach when the host is destroyed.
+
+~~~java
+PixoTapFeedback feedback = PixoTapFeedback.attach(
+    this, "https://feedback.example.org", "/orders", R.drawable.pixotap);
+~~~
+
+Use a reachable HTTPS origin and test with the software keyboard open, gesture navigation and rotation. This helper refuses to use a shared global `java.net.CookieHandler`. If your app registers one, provide an isolated, cookie-free transport instead. Do not disable the app’s cookie manager. Keep author login out of the feedback flow.
+
 ## Web integration
 
 The widget is a classic script. It uses Shadow DOM and pointer events, without a framework. Load it once per document. `data-endpoint` overrides the service origin if you bundle the script with your app.
@@ -60,6 +98,8 @@ The widget is a classic script. It uses Shadow DOM and pointer events, without a
 | `data-page` | Static page label. Without one the widget uses the pathname, omits the query and fragment, and replaces some dynamic segments with `:id`. Use an explicit value on personal or private routes. |
 | `data-version` | App version, e.g. `1.4.0`. |
 | `data-locale` | Omit to follow the page’s `<html lang>`, then the browser’s preferred languages. Automatic installs set `auto` to follow the browser even on a fixed-language page, or specify a locale to override both. |
+| `data-icon-only` | The default pill shows the full icon and a translated label. Set to `true` only for a compact icon. The accessible name remains. |
+| `--pixotap-offset-x`, `--pixotap-offset-y` | CSS length variables inherited from the host. Add space beyond the selected corner's normal inset. An explicit Y offset replaces automatic fixed-bar avoidance. |
 | `data-position` | `manual` hides the floating button. Floating options are `top-left`, `top-right`, `bottom-left` (also `left`) and `bottom-right` (default). |
 | `data-pixotap-trigger` | Attribute on any host button to open selection, including dynamically inserted controls. Use a native button with an accessible label. The script only needs to load once. |
 | `data-pixotap` | Put this attribute on a control, e.g. `data-pixotap="player.play"`. It takes priority over the generated tag-name and sibling-position path. |

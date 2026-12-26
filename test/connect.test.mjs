@@ -8,7 +8,6 @@ import {
   existsSync,
   linkSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -16,7 +15,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tempDirectory } from './temp.mjs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -24,28 +23,38 @@ import { service } from '../server.mjs'
 import { kitFiles } from '../lib/kit.mjs'
 
 const run = (cwd, cmd, ...args) =>
-  execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000 }).trim()
+  execFileSync(cmd, args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: process.platform === 'win32' ? 60000 : 20000,
+  }).trim()
 function fixture(t, cleanup) {
-  const dir = mkdtempSync(join(tmpdir(), 'pt-connect-'))
-  t.after(() => {
-    cleanup?.()
-    rmSync(dir, { recursive: true, force: true })
-  })
+  const dir = tempDirectory('pt-connect-')
+  if (cleanup) t.after(cleanup)
   return dir
 }
 async function getKit(t, dir) {
   const { server } = service({ dir: join(dir, 'inbox'), demo: true })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise((done) => server.close(done)))
   const origin = 'http://127.0.0.1:' + server.address().port
   const guide = await (await fetch(origin + '/connect.md')).text()
   assert.match(guide, /\/feedback-kit\.tar\.gz/)
+  for (const suffix of ['Wpf.cs', 'java', 'swift']) {
+    const path = 'native/PixoTapFeedback.' + suffix
+    const source = await fetch(origin + '/' + path)
+    assert.equal(source.status, 200)
+    assert.ok(kitFiles.includes(path))
+    assert.equal(await source.text(), readFileSync(new URL('../' + path, import.meta.url), 'utf8'))
+  }
+  assert.equal((await fetch(origin + '/native/author.key')).status, 404)
   const res = await fetch(origin + '/feedback-kit.tar.gz')
   assert.equal(res.status, 200)
   const bundle = join(dir, 'feedback.tar.gz')
   writeFileSync(bundle, Buffer.from(await res.arrayBuffer()))
-  const names = run(dir, 'tar', '-tzf', bundle).split('\n')
+  const names = run(dir, 'tar', '-tzf', bundle).split(/\r?\n/)
   assert.deepEqual(names.sort(), [...kitFiles].sort())
   assert.ok(!names.some((name) => /sqlite|\.env|\.codex-local|runner\.local|^\.git\//.test(name)))
   const kit = join(dir, 'tools')
@@ -58,6 +67,10 @@ test('manual CLI requires an owner by default, leaves demo alone and never boots
   const dir = fixture(t)
   const main = fileURLToPath(new URL('../server.mjs', import.meta.url))
   const env = { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1' }
+  if (process.platform === 'win32') {
+    for (const k of ['SystemRoot', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP'])
+      env[k] = process.env[k]
+  }
   async function launch(options, verify, ...args) {
     const child = spawn(process.execPath, [main, ...args], {
       cwd: dir,
@@ -161,9 +174,10 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
  if(!html.includes('font-size:20px')||!html.includes('/pixotap.js'))process.exit(2)`,
   ]
   const cli = (...args) => run(dir, process.execPath, join(kit, 'connect.mjs'), '--repo', repo, ...args)
-  const connection = JSON.parse(
-    cli('--entry', 'index.html', '--agent', JSON.stringify(agent), '--test', JSON.stringify(check)),
-  )
+  // A Windows PowerShell UTF-8 file preserves JSON quotes, spaces and Unicode.
+  const setupFile = join(dir, '接入 settings.json')
+  writeFileSync(setupFile, '\uFEFF' + JSON.stringify({ entry: 'index.html', agent, test: check }))
+  const connection = JSON.parse(cli('--setup', setupFile))
   stop = () => {
     try {
       cli('--stop')
@@ -181,7 +195,12 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   }
   assert.ok(!JSON.stringify(connection).includes(token))
   assert.ok(!readFileSync(configuration, 'utf8').includes(token))
-  assert.equal(JSON.parse(cli()).service, origin)
+  assert.equal(
+    JSON.parse(
+      cli('--entry', 'index.html', '--agent', JSON.stringify(agent), '--test', JSON.stringify(check)),
+    ).service,
+    origin,
+  )
   const installed = readFileSync(join(repo, 'index.html'), 'utf8')
   assert.ok(!installed.includes(token))
   assert.equal(installed.match(/\/pixotap\.js/g).length, 1)
@@ -242,7 +261,7 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   assert.equal(git('branch', '--list', 'pixotap/*'), '')
   assert.equal((await call('admin/decide', approval)).status, 200)
   let job
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < (process.platform === 'win32' ? 300 : 100); i++) {
     job = (await state()).history[0]
     if (!['ready', 'running'].includes(job.status)) break
     await wait(100)
@@ -259,7 +278,12 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   // A restart (including --open) is not permission to inject loopback URLs into another branch.
   const entry = join(repo, 'index.html')
   const offline = async () =>
-    assert.rejects(fetch(origin + '/api/config', { signal: AbortSignal.timeout(1500) }), /fetch failed/)
+    assert.rejects(
+      fetch(origin + '/api/config', {
+        signal: AbortSignal.timeout(process.platform === 'win32' ? 6000 : 1500),
+      }),
+      /fetch failed/,
+    )
   git('switch', '-qc', 'production')
   git('restore', '--', 'index.html')
   const clean = readFileSync(entry, 'utf8')
@@ -309,7 +333,7 @@ test('an approval-only server rejects automatic mode even when the remote worker
   const { server, store } = service({ dir, adminToken, runnerToken: randomUUID(), requireApproval: true })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise((done) => server.close(done)))
   const base = 'http://127.0.0.1:' + server.address().port
   assert.equal((await (await fetch(base + '/api/config')).json()).requireApproval, true)
   const res = await fetch(base + '/api/admin/mode', {
@@ -344,7 +368,7 @@ test('public guide, README and local dashboards distribute one pinned, portable 
   const { server } = service({ dir, demo: true })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise((done) => server.close(done)))
   const result = await fetch('http://127.0.0.1:' + server.address().port + '/install.js')
   assert.match(result.headers.get('content-type'), /^text\/javascript/)
   assert.equal(await result.text(), source('docs/install.js'))

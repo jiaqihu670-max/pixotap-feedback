@@ -18,16 +18,21 @@ import { parseArgs } from 'node:util'
 import { checkLogin, configuration, launch } from './codex.mjs'
 import { authorKey, privateDirectory } from './lib/author.mjs'
 import { check } from './lib/plan.mjs'
+import { browserCommand, commandFor, gitPath } from './lib/platform.mjs'
 import { validate } from './runner.mjs'
 
 const root = import.meta.dirname
 const git = (cwd, ...args) =>
-  execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
-const read = (path) => JSON.parse(readFileSync(path, 'utf8'))
+  execFileSync(commandFor(['git'])[0], args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim()
+const read = (path) => JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''))
 const write = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 })
-const parse = (value) => value && JSON.parse(value)
 const options = {
   repo: { type: 'string' },
+  setup: { type: 'string' },
   entry: { type: 'string' },
   files: { type: 'string' },
   test: { type: 'string' },
@@ -35,6 +40,32 @@ const options = {
   open: { type: 'boolean' },
   stop: { type: 'boolean' },
   serve: { type: 'string' },
+}
+
+// Windows PowerShell 5.1 can strip quotes from native command-line JSON. A
+// configuration file carries the exact arrays without invoking a second shell.
+const setupOptions = ['entry', 'files', 'test', 'agent']
+function setupValues(values) {
+  for (const name of ['files', 'test', 'agent']) {
+    if (values[name] !== undefined) values[name] = JSON.parse(values[name])
+  }
+  if (values.setup !== undefined) {
+    check(!values.stop && !values.serve, 'Use --setup only for project setup')
+    const setup = read(values.setup)
+    check(setup && typeof setup === 'object' && !Array.isArray(setup), 'Expected a setup object')
+    for (const [name, value] of Object.entries(setup)) {
+      check(setupOptions.includes(name), 'Unknown option in setup file')
+      check(values[name] === undefined, 'Specify ' + name + ' only once')
+      values[name] = value
+    }
+  }
+  for (const name of setupOptions) {
+    const value = values[name]
+    if (value === undefined) continue
+    check(name === 'entry' ? typeof value === 'string' && value : Array.isArray(value), 'Invalid ' + name)
+  }
+  if (values.entry) values.entry = gitPath(values.entry)
+  if (values.files) values.files = values.files.map((file) => gitPath(file))
 }
 
 function privateHome(home) {
@@ -63,7 +94,7 @@ async function online(record, token) {
   const config = async (headers) => {
     const res = await fetch(record.service + '/api/config', {
       headers,
-      signal: AbortSignal.timeout(1500),
+      signal: AbortSignal.timeout(process.platform === 'win32' ? 6000 : 1500),
       redirect: 'error',
     })
     check(res.ok, 'Unexpected service on the configured port')
@@ -97,8 +128,7 @@ function running(pid) {
 }
 
 async function openDashboard(service, token) {
-  const opener = { darwin: '/usr/bin/open', linux: '/usr/bin/xdg-open' }[process.platform]
-  check(opener && existsSync(opener), 'Open the dashboard manually on this platform')
+  const [opener, ...args] = browserCommand()
   const response = await fetch(service + '/api/admin/ticket', {
     method: 'POST',
     headers: { ...authorHeaders(token), 'Content-Type': 'application/json' },
@@ -110,7 +140,14 @@ async function openDashboard(service, token) {
   const { ticket } = await response.json()
   check(typeof ticket === 'string' && /^[0-9a-f]{64}$/.test(ticket), 'Invalid author ticket')
   try {
-    execFileSync(opener, [service + '/#authorize=' + ticket], { stdio: 'ignore', timeout: 10000 })
+    const url = service + '/#authorize=' + ticket
+    const windows = process.platform === 'win32'
+    execFileSync(opener, windows ? args : [url], {
+      windowsHide: true,
+      input: windows ? url : undefined,
+      stdio: [windows ? 'pipe' : 'ignore', 'ignore', 'ignore'],
+      timeout: 10000,
+    })
   } catch {
     // The original process error includes the arguments, including the sign-in ticket.
     throw new Error('Could not launch the default browser')
@@ -149,10 +186,7 @@ function settings(home, record) {
   return session
 }
 async function prepare(project, home, values) {
-  const entry = values.entry
-  const files = parse(values.files) || (entry ? [entry] : [])
-  const test = parse(values.test)
-  const agent = parse(values.agent)
+  const { entry, files = entry ? [entry] : [], test, agent } = values
   const service = await newOrigin()
   const base = 'pixotap-base-' + randomUUID().slice(0, 12)
   const repo = join(home, 'checkout')
@@ -226,14 +260,22 @@ async function prepare(project, home, values) {
 async function main() {
   process.umask(0o077)
   const { values } = parseArgs({ options })
+  setupValues(values)
   check(!(values.open && values.stop), 'Choose --open or --stop')
   if (values.serve) {
     const home = values.serve
     privateHome(home)
     const record = read(join(home, 'project.json'))
-    return launch({ ...settings(home, record), adminToken: authorKey(join(home, 'author.key')) })
+    return launch({
+      ...settings(home, record),
+      adminToken: authorKey(join(home, 'author.key')),
+      stopRequested: () => existsSync(join(home, 'stop-' + process.pid)),
+    })
   }
-  check(values.repo, 'Expected --repo PATH. First launch also needs --test JSON and --entry or --files.')
+  check(
+    values.repo,
+    'Expected --repo PATH. First launch also needs --setup FILE or --test JSON plus --entry or --files.',
+  )
   const project = realpathSync(values.repo)
   check(realpathSync(git(project, 'rev-parse', '--show-toplevel')) === project, 'Choose a Git project root')
   check(
@@ -263,17 +305,25 @@ async function main() {
         !state.history.some((b) => ['ready', 'running'].includes(b.status)),
         'Wait for approved tasks to finish before stopping',
       )
-      process.kill(pid, 'SIGTERM')
-      // Once shutdown begins, the listener may disappear between the two authentication requests.
-      for (let i = 0; i < 40 && running(pid); i++) await wait(100)
-      check(!running(pid), 'Worker is still stopping')
+      // Windows emulates SIGTERM by terminating the process abruptly. Use a
+      // private stop request so the worker can close SQLite and the HTTP listener.
+      const stopFile = join(home, 'stop-' + pid)
+      const windows = process.platform === 'win32'
+      if (windows) writeFileSync(stopFile, '', { flag: 'wx' })
+      else process.kill(pid, 'SIGTERM')
+      try {
+        for (let i = 0; i < 60 && running(pid); i++) await wait(100)
+        check(!running(pid), 'Worker is still stopping')
+      } finally {
+        if (windows) unlinkSync(stopFile)
+      }
     }
     return console.log('Stopped', record.service)
   }
-  for (const opt of ['entry', 'files', 'test', 'agent']) {
+  for (const opt of setupOptions) {
     if (values[opt] !== undefined)
       check(
-        JSON.stringify(record[opt]) === JSON.stringify(opt === 'entry' ? values[opt] : parse(values[opt])),
+        JSON.stringify(record[opt]) === JSON.stringify(values[opt]),
         'Project already configured with a different ' + opt + '. Review ' + file,
       )
   }
@@ -288,6 +338,7 @@ async function main() {
       try {
         child = spawn(process.execPath, [import.meta.filename, '--serve', home], {
           detached: true,
+          windowsHide: true,
           cwd: root,
           stdio: ['ignore', log, log],
         })
@@ -296,7 +347,8 @@ async function main() {
       } finally {
         closeSync(log)
       }
-      for (let i = 0; i < 80 && child.exitCode === null && !(await online(record, token)); i++)
+      const deadline = Date.now() + (process.platform === 'win32' ? 30000 : 8000)
+      while (Date.now() < deadline && child.exitCode === null && !(await online(record, token)))
         await wait(100)
       check(
         child.exitCode === null && (await online(record, token)),

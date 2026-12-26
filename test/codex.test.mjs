@@ -2,22 +2,18 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { tempDirectory } from './temp.mjs'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { configuration, initPlayer, localConfiguration } from '../codex.mjs'
 import { service } from '../server.mjs'
 import { runOnce } from '../runner.mjs'
 
-function workspace(t) {
-  const home = mkdtempSync(join(tmpdir(), 'pt-codex-test-'))
-  t.after(() => rmSync(home, { recursive: true, force: true }))
-  return home
-}
+const workspace = () => tempDirectory('pt-codex-test-')
 
 test('custom Codex CLI keeps author access in the kit only, independently of the built-in demo', (t) => {
-  const dir = workspace(t)
+  const dir = workspace()
   const home = join(dir, 'kit', '.codex-local')
   const project = initPlayer(join(dir, 'target'))
   const session = localConfiguration(home, project)
@@ -34,7 +30,7 @@ test('custom Codex CLI keeps author access in the kit only, independently of the
 })
 
 test('local Codex service rejects automation, waits for author, tests and persists the approved change', async (t) => {
-  const home = workspace(t)
+  const home = workspace()
   const { config, codex, dir } = configuration(home)
   const { repo } = config
   assert.deepEqual(config.agent.slice(0, 4), ['codex', 'exec', '--sandbox', 'workspace-write'])
@@ -47,7 +43,7 @@ test('local Codex service rejects automation, waits for author, tests and persis
   const { server, store } = service({ dir, adminToken, runnerToken, codex })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  t.after(() => server.close())
+  t.after(() => new Promise((done) => server.close(done)))
   config.service = 'http://127.0.0.1:' + server.address().port
   const call = (path, body) =>
     fetch(config.service + '/api/' + path, {
@@ -113,7 +109,7 @@ test('preview validation fails closed on broken CSS, script syntax or new depend
   const {
     repo,
     test: [node, script],
-  } = initPlayer(workspace(t))
+  } = initPlayer(workspace())
   const verify = () => execFileSync(node, [script], { cwd: repo, stdio: 'ignore' })
   for (const [file, issue] of [
     ['app.css', '\n.play {'],

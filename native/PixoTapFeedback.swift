@@ -5,13 +5,14 @@ import SwiftUI
 
 // Keep translations in this source file so the adapter works without a resource bundle.
 private struct PixoStrings {
-    let launch, sent, select, resize, backToEditor, cancel, editLast, failed: String
+    let badge, launch, sent, select, resize, backToEditor, cancel, editLast, failed: String
     let sending, send, heading, back, placeholder, privacy, length, redraw, more: String
 
     static func localized(_ locale: Locale) -> Self {
         switch locale.language.languageCode?.identifier {
         case "zh" where locale.language.script?.identifier == "Hant":
             return Self(
+                badge: "回饋",
                 launch: "提供意見回饋",
                 sent: "回饋已送達",
                 select: "拖曳框選或點選控制項",
@@ -32,6 +33,7 @@ private struct PixoStrings {
             )
         case "zh":
             return Self(
+                badge: "反馈",
                 launch: "提交反馈",
                 sent: "反馈已送达",
                 select: "拖动框选或点选控件",
@@ -52,6 +54,7 @@ private struct PixoStrings {
             )
         case "ja":
             return Self(
+                badge: "フィードバック",
                 launch: "フィードバックを送信",
                 sent: "送信しました",
                 select: "範囲をドラッグするか、項目をタップ",
@@ -72,6 +75,7 @@ private struct PixoStrings {
             )
         case "ko":
             return Self(
+                badge: "의견 보내기",
                 launch: "의견 보내기",
                 sent: "의견을 보냈습니다",
                 select: "영역을 드래그하거나 항목을 탭하세요",
@@ -92,6 +96,7 @@ private struct PixoStrings {
             )
         case "es":
             return Self(
+                badge: "Comentarios",
                 launch: "Enviar comentarios",
                 sent: "Comentarios enviados",
                 select: "Arrastra para marcar un área o toca un elemento",
@@ -112,6 +117,7 @@ private struct PixoStrings {
             )
         case "fr":
             return Self(
+                badge: "Mon avis",
                 launch: "Donner mon avis",
                 sent: "Avis envoyé",
                 select: "Tracez un cadre ou touchez un élément",
@@ -132,6 +138,7 @@ private struct PixoStrings {
             )
         case "de":
             return Self(
+                badge: "Feedback",
                 launch: "Feedback geben",
                 sent: "Feedback gesendet",
                 select: "Bereich aufziehen oder Element antippen",
@@ -152,6 +159,7 @@ private struct PixoStrings {
             )
         case "pt":
             return Self(
+                badge: "Feedback",
                 launch: "Enviar feedback",
                 sent: "Feedback enviado",
                 select: "Arraste para marcar uma área ou toque num item",
@@ -172,6 +180,7 @@ private struct PixoStrings {
             )
         default:
             return Self(
+                badge: "Feedback",
                 launch: "Give feedback",
                 sent: "Feedback sent",
                 select: "Drag or tap a control",
@@ -211,12 +220,13 @@ public extension View {
     /// Set isPresented from any button. Hide the floating button when using a custom entry point.
     func pixoTapFeedback(baseURL: URL, page: String, version: String = "1.0",
                          icon: Image = Image("pixotap"), isPresented: Binding<Bool>? = nil,
-                         showsFloatingButton: Bool = true) -> some View {
+                         showsFloatingButton: Bool = true, iconOnly: Bool = false) -> some View {
         overlayPreferenceValue(PixoTargets.self) { anchors in
             GeometryReader { proxy in
                 PixoLayer(baseURL: baseURL, page: page, version: version, icon: icon, size: proxy.size,
                           targets: anchors.mapValues { proxy[$0] }, presentation: isPresented,
-                          showsFloatingButton: showsFloatingButton)
+                          showsFloatingButton: showsFloatingButton, iconOnly: iconOnly,
+                          insets: proxy.safeAreaInsets)
                     .id(page)
             }
         }
@@ -229,20 +239,42 @@ public struct PixoTapFeedbackButton: View {
     @Environment(\.locale) private var locale
     private let size: CGFloat
     private let icon: Image
+    private let iconOnly: Bool
+    private let floating: Bool
 
-    public init(isPresented: Binding<Bool>, size: CGFloat = 24, icon: Image = Image("pixotap")) {
+    public init(isPresented: Binding<Bool>, size: CGFloat = 24, icon: Image = Image("pixotap"),
+                iconOnly: Bool = false) {
+        self.init(isPresented: isPresented, size: size, icon: icon, iconOnly: iconOnly, floating: false)
+    }
+
+    fileprivate init(isPresented: Binding<Bool>, size: CGFloat, icon: Image, iconOnly: Bool, floating: Bool) {
         _isPresented = isPresented
         self.size = size
         self.icon = icon
+        self.iconOnly = iconOnly
+        self.floating = floating
     }
 
     public var body: some View {
+        let t = PixoStrings.localized(locale)
         Button { isPresented = true } label: {
-            icon.renderingMode(.original).resizable().scaledToFit()
-                .frame(width: size, height: size)
-                .contentShape(Rectangle())
+            HStack(spacing: 7) {
+                icon.renderingMode(.original).resizable().scaledToFit()
+                    .frame(width: size, height: size)
+                if !iconOnly {
+                    Text(t.badge)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                }
+            }
+            .padding(.leading, floating && !iconOnly ? 10 : 0)
+            .padding(.trailing, floating && !iconOnly ? 14 : 0)
+            .frame(minWidth: floating ? 44 : nil, minHeight: floating ? 44 : nil)
+            .contentShape(Rectangle())
         }
-        .accessibilityLabel("PixoTap · " + PixoStrings.localized(locale).launch)
+        .accessibilityLabel("PixoTap · " + t.launch)
+        .help(t.launch)
         .disabled(isPresented)
     }
 }
@@ -332,6 +364,8 @@ private struct PixoLayer: View {
     let targets: [String: CGRect]
     let presentation: Binding<Bool>?
     let showsFloatingButton: Bool
+    let iconOnly: Bool
+    let insets: EdgeInsets
 
     @Environment(\.locale) private var locale
     @State private var localPresentation = false
@@ -380,19 +414,25 @@ private struct PixoLayer: View {
                     else { selectionBar }
                 }
             } else {
-                HStack {
+                VStack(alignment: .trailing, spacing: 12) {
                     if sent {
                         Text(t.sent)
                             .padding(10)
                             .background(.regularMaterial, in: Capsule())
+                            .allowsHitTesting(false)
                     }
                     if showsFloatingButton {
-                        PixoTapFeedbackButton(isPresented: presented, size: 46, icon: icon)
+                        PixoTapFeedbackButton(isPresented: presented, size: iconOnly ? 28 : 25,
+                                              icon: icon, iconOnly: iconOnly, floating: true)
                             .buttonStyle(.plain)
-                            .shadow(color: .black.opacity(0.18), radius: 9, y: 3)
+                            .foregroundStyle(Color(white: 0.13))
+                            .background(Color.white, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Color.black.opacity(0.12)))
+                            .shadow(color: .black.opacity(0.11), radius: 7, y: 3)
                     }
                 }
-                .padding(18)
+                .padding(size.width < 540 ? 14 : 20)
+                .padding(insets)
             }
         }
         .frame(width: size.width, height: size.height, alignment: .bottomTrailing)
