@@ -2,21 +2,21 @@
 
 **让用户在应用里框出问题，把多个人的建议合成一份编程助手可以执行的任务。**
 
-[English](README.md) · [下载源码 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip) · [查看任务文件示例](docs/example-brief.md) · [其他平台接口](docs/API.md)
+[English](README.md) · [下载源码 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.1/PixoTap-Feedback-0.4.1.zip) · [查看任务文件示例](docs/example-brief.md) · [其他平台接口](docs/API.md)
 
 这是 PixoTap 生态中面向独立开发者的子项目。每个开发者运行自己的服务，反馈进入自己的 SQLite 数据库。收集、归并、审批和导出都无需注册账号或配置 AI 密钥。
 
 ## 让 AI 接入
 
-先看[首页演示](https://jiaqihu670-max.github.io/pixotap-feedback/)，再到[安装页复制提示词](https://jiaqihu670-max.github.io/pixotap-feedback/#install)，粘贴给能联网、读写项目和执行命令的编程助手。助手会从 GitHub 获取对应版本，按[接入说明](docs/CONNECT.md)操作。无需转发源码包，也可以选择[自行部署](https://jiaqihu670-max.github.io/pixotap-feedback/#install/manual)。
+先看[首页演示](https://feedback.pixotap.com/)（[GitHub Pages 备用入口](https://jiaqihu670-max.github.io/pixotap-feedback/)），再到[安装页复制提示词](https://feedback.pixotap.com/#install)，粘贴给能联网、读写项目和执行命令的编程助手。助手会从 GitHub 获取对应版本，按[接入说明](docs/CONNECT.md)操作。无需转发源码包，也可以选择[自行部署](https://feedback.pixotap.com/#install/manual)。
 
-> 请从 https://github.com/jiaqihu670-max/pixotap-feedback 下载 v0.4.0 到项目外，先读 docs/CONNECT.md，再直接为当前项目接入 PixoTap。普通用户只看到反馈图标，可免登录框选留言。只有验证通过的作者能进入工作台，查看可隐藏的自动总结并审批。只有我点批准后，才让我的 AI 在独立分支修改代码并测试，不推送、不发布。请分别验证两种身份，在作者端打开工作台，勿分享凭据。
+> 请从 https://github.com/jiaqihu670-max/pixotap-feedback 下载 v0.4.1 到项目外，先读 docs/CONNECT.md，再直接为当前项目接入 PixoTap。普通用户只看到反馈图标，可免登录框选留言。只有验证通过的作者能进入工作台，查看可隐藏的自动总结并审批。只有我点批准后，才让我的 AI 在独立分支修改代码并测试，不推送、不发布。请分别验证两种身份，在作者端打开工作台，勿分享凭据。
 
 **普通用户**在应用里只看到反馈图标，无需登录即可框选留言。公开页面、作者工作台和反馈组件支持简体中文、繁体中文、英语、日语、韩语、西班牙语、法语、德语和葡萄牙语。自动接入的网页组件默认跟随浏览器语言。手动省略 `data-locale` 时优先跟随页面语言。
 
 **只有验证通过的作者**能进入工作台查看和审批。通过助手接入后，在作者自己的 Mac 或 Linux 桌面上进入工具包目录，运行 `node connect.mjs --repo "/path/to/app" --open` 即可重新打开工作台。保管好密钥和一次性登录链接。不要把审批入口、作者凭据或运行器配置打进用户安装包。
 
-从 v0.3.0 升级时，先在原工具包目录运行 `node connect.mjs --repo "/path/to/app" --stop`，保留原有 `.codex-local/` 和项目路径，更新工具包后再用 `--open` 打开。详见[升级说明](docs/RUNNER.md#setup-from-the-ai-prompt)。
+从 v0.3.0 或 v0.4.0 升级时，先在原工具包目录运行 `node connect.mjs --repo "/path/to/app" --stop`，保留原有 `.codex-local/` 和项目路径，更新工具包后再用 `--open` 打开。详见[升级说明](docs/RUNNER.md#setup-from-the-ai-prompt)。
 
 自动总结在收件端按本地规则生成。作者可隐藏总结、逐项查看原话、编辑、批准、搁置或批量处理。摘要与合并可能误判，不会因低频自动丢弃建议。外部用户需要能访问的 HTTPS 收件服务。开发者可以复用自己的主机，修复任务由开发机上的运行器领取，代码无需常驻收件服务器。
 
@@ -29,7 +29,7 @@
 安装 Node.js 24 或更高版本，运行下面三行。项目没有需要另行安装的运行依赖。
 
 ~~~sh
-git clone --depth 1 --branch v0.4.0 https://github.com/jiaqihu670-max/pixotap-feedback.git
+git clone --depth 1 --branch v0.4.1 https://github.com/jiaqihu670-max/pixotap-feedback.git
 cd pixotap-feedback
 npm run demo
 ~~~

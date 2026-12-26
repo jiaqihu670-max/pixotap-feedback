@@ -1,6 +1,6 @@
 // Shared by GitHub Pages and self-hosted dashboards. No project URL or credentials.
 export const repository = 'https://github.com/jiaqihu670-max/pixotap-feedback'
-export const version = '0.4.0'
+export const version = '0.4.1'
 export const download =
   repository + '/releases/download/v' + version + '/PixoTap-Feedback-' + version + '.zip'
 

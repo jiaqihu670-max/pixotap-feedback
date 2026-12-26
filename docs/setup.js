@@ -1,5 +1,5 @@
-import { languages, promptFor, resolveLocale, repository, version, download } from './install.js?v=0.4.0'
-import { messages } from './languages.js?v=0.4.0'
+import { languages, promptFor, resolveLocale, repository, version, download } from './install.js?v=0.4.1'
+import { messages } from './languages.js?v=0.4.1'
 
 const $ = (selector) => document.querySelector(selector)
 const all = (selector) => document.querySelectorAll(selector)

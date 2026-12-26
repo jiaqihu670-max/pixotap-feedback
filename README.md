@@ -2,21 +2,21 @@
 
 **Let users point to a problem in your app. Give your coding agent one reviewed brief.**
 
-[简体中文](README.zh-CN.md) · [Web widget](#add-it-to-your-app) · [SwiftUI](#swiftui) · [Other platforms](docs/API.md) · [Agent setup](docs/RUNNER.md) · [Download ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip)
+[简体中文](README.zh-CN.md) · [Web widget](#add-it-to-your-app) · [SwiftUI](#swiftui) · [Other platforms](docs/API.md) · [Agent setup](docs/RUNNER.md) · [Download ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.1/PixoTap-Feedback-0.4.1.zip)
 
 An independent project in the PixoTap ecosystem for solo developers. Self-host it with Node.js 24 and SQLite. No account, runtime dependencies or AI key required to collect and review feedback.
 
 ## Connect with a coding assistant
 
-[Watch the walkthrough](https://jiaqihu670-max.github.io/pixotap-feedback/), then [copy the setup prompt](https://jiaqihu670-max.github.io/pixotap-feedback/#install) into a coding assistant that can access GitHub, edit your project and run commands. The assistant downloads the tagged release and follows [the integration guide](docs/CONNECT.md). No attachment is needed. You can also [set it up yourself](https://jiaqihu670-max.github.io/pixotap-feedback/#install/manual).
+[Watch the walkthrough](https://feedback.pixotap.com/) ([GitHub Pages mirror](https://jiaqihu670-max.github.io/pixotap-feedback/)), then [copy the setup prompt](https://feedback.pixotap.com/#install) into a coding assistant that can access GitHub, edit your project and run commands. The assistant downloads the tagged release and follows [the integration guide](docs/CONNECT.md). No attachment is needed. You can also [set it up yourself](https://feedback.pixotap.com/#install/manual).
 
-> Download v0.4.0 of https://github.com/jiaqihu670-max/pixotap-feedback outside this project. Read docs/CONNECT.md and integrate PixoTap here. Give users only a feedback icon to select an area and comment without signing in. Only the verified owner may open the dashboard, view or hide automatic summaries and approve changes. Only after I approve, have my AI edit and test on a separate branch. Do not push or publish. Test both roles and open the owner's dashboard privately. Never share credentials.
+> Download v0.4.1 of https://github.com/jiaqihu670-max/pixotap-feedback outside this project. Read docs/CONNECT.md and integrate PixoTap here. Give users only a feedback icon to select an area and comment without signing in. Only the verified owner may open the dashboard, view or hide automatic summaries and approve changes. Only after I approve, have my AI edit and test on a separate branch. Do not push or publish. Test both roles and open the owner's dashboard privately. Never share credentials.
 
 **App users** get a feedback icon. Anyone can mark a region and send a note without signing in. The setup site, feedback widget and author dashboard support English, Simplified and Traditional Chinese, Japanese, Korean, Spanish, French, German and Portuguese. Automatic installations follow the browser language. Manual embeds without a language setting prefer the page language.
 
 **Only the verified author** can read feedback, hide summaries and approve proposals. For a project connected by the assistant, run `node connect.mjs --repo "/path/to/app" --open` from the kit on the author's Mac or Linux desktop to return to the dashboard. Keep the key and temporary sign-in link private. The project launcher waits for approval before invoking your agent. Public installations need [your own reachable HTTPS service](docs/API.md#hosting).
 
-Upgrading an existing project from v0.3.0? [Stop the old worker before updating](docs/RUNNER.md#setup-from-the-ai-prompt).
+Upgrading an existing project from v0.3.0 or v0.4.0? [Stop the old worker before updating](docs/RUNNER.md#setup-from-the-ai-prompt).
 
 ![A user marks the play button and suggests a larger touch target](docs/feedback.png)
 
@@ -25,7 +25,7 @@ Upgrading an existing project from v0.3.0? [Stop the old worker before updating]
 **Local demos only.** Both `npm run demo` and `npm run codex` without a project let you try both roles on one machine without signing in to the dashboard. Never expose them to the network or copy their dashboard links into an app.
 
 ~~~sh
-git clone --depth 1 --branch v0.4.0 https://github.com/jiaqihu670-max/pixotap-feedback.git
+git clone --depth 1 --branch v0.4.1 https://github.com/jiaqihu670-max/pixotap-feedback.git
 cd pixotap-feedback
 npm run demo
 ~~~

@@ -1,12 +1,12 @@
-# PixoTap Feedback v0.4.0 · Integration guide for coding assistants
+# PixoTap Feedback v0.4.1 · Integration guide for coding assistants
 
-[中文操作说明](#中文操作说明) · [Walkthrough](https://jiaqihu670-max.github.io/pixotap-feedback/) · [AI setup](https://jiaqihu670-max.github.io/pixotap-feedback/#install) · [Self-hosting](https://jiaqihu670-max.github.io/pixotap-feedback/#install/manual)
+[中文操作说明](#中文操作说明) · [Walkthrough](https://feedback.pixotap.com/) · [AI setup](https://feedback.pixotap.com/#install) · [Self-hosting](https://feedback.pixotap.com/#install/manual)
 
 ## English quick start
 
 Perform the integration and checks in the user's project. Reply in their language. Preserve their work. Keep the feedback icon public and the review dashboard private. Never approve real suggestions, enable unattended approval, push changes or publish the app.
 
-1. **Get the kit.** Use an existing v0.4.0 checkout or [download the release ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip) to a persistent private location outside the app repository and any web root. Verify the source, version in `package.json` and scripts. Check for an [existing connection](RUNNER.md#setup-from-the-ai-prompt) before installing. The public site only distributes the guide and code.
+1. **Get the kit.** Use an existing v0.4.1 checkout or [download the release ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.1/PixoTap-Feedback-0.4.1.zip) to a persistent private location outside the app repository and any web root. Verify the source, version in `package.json` and scripts. Check for an [existing connection](RUNNER.md#setup-from-the-ai-prompt) before installing. The public site only distributes the guide and code.
 2. **Choose the environment.** For users on other devices, use an authorized HTTPS host as described below. If unavailable, complete local integration and state exactly what is still needed for remote users. Never ship a loopback address or expose the local demo. A working local setup requires Node.js 24+, Git, a signed-in Codex CLI or a configured noninteractive coding agent, clean tracked UI files and a meaningful test command that works in a fresh clone.
 3. **Connect a local project.** From the kit directory, adapt this example to the actual Git root, tracked entry, allowed files and tests. The launcher creates a dedicated worktree and starts the local service and worker. The worker tests approved fixes and creates local branches. On restart, the launcher checks the current widget without reinstalling it. If you switched branches or replaced the local script with a production endpoint, return to the integrated checkout before restarting. Never overwrite a production endpoint.
 
@@ -33,7 +33,7 @@ node connect.mjs --repo "/path/to/app" --entry index.html --files '["index.html"
 
 ## 获取相同版本
 
-若已检出或解压本版，就使用现有目录，避免重复安装。从旧版本升级请先[停止原有运行器并保留连接目录](RUNNER.md#setup-from-the-ai-prompt)。没有本地副本时，用 `git clone --depth 1 --branch v0.4.0 https://github.com/jiaqihu670-max/pixotap-feedback.git`，或直接[下载 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip)。如果发行附件不可用，使用[标签归档](https://github.com/jiaqihu670-max/pixotap-feedback/archive/refs/tags/v0.4.0.zip)。无需向创作者索取源码包。
+若已检出或解压本版，就使用现有目录，避免重复安装。从旧版本升级请先[停止原有运行器并保留连接目录](RUNNER.md#setup-from-the-ai-prompt)。没有本地副本时，用 `git clone --depth 1 --branch v0.4.1 https://github.com/jiaqihu670-max/pixotap-feedback.git`，或直接[下载 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.1/PixoTap-Feedback-0.4.1.zip)。如果发行附件不可用，使用[标签归档](https://github.com/jiaqihu670-max/pixotap-feedback/archive/refs/tags/v0.4.1.zip)。无需向创作者索取源码包。
 
 核对来源、package.json 版本和安装脚本。安装在独立持久目录，放在目标仓库和网站公开目录之外。不要把反馈或密钥发到下载站点。已运行的自托管实例也能从它自己的 /feedback-kit.tar.gz 导出同版本公开代码。GitHub Pages 只负责展示指南，不提供收件、审批或执行服务。
 
