@@ -10,7 +10,7 @@ An independent project in the PixoTap ecosystem for solo developers. Self-host i
 
 Open the [public setup page](https://jiaqihu670-max.github.io/pixotap-feedback/) and copy the prompt into a coding assistant that can access GitHub, edit your project and run commands. The assistant downloads the tagged version. No archive attachment is needed. Manual setup is the second option.
 
-> Download v0.3.0 of https://github.com/jiaqihu670-max/pixotap-feedback outside this project. Read docs/CONNECT.md first, then integrate the feedback button, inbox and optional summary into this project. Wait for my approval before my coding assistant makes and tests fixes on a separate branch. Do not push or publish. Verify the setup and give me the dashboard URL.
+> Download v0.3.0 of https://github.com/jiaqihu670-max/pixotap-feedback outside this project. Read docs/CONNECT.md first. Give all users the feedback icon and show the review dashboard and optional summaries only to a verified author. Wait for my approval before my coding assistant makes and tests fixes on a separate branch. Do not push or publish. Verify the setup and give me the dashboard URL.
 
 Feedback is grouped and summarized with local rules. Authors can hide the summary, inspect original comments, and approve individual proposals or a selection. The project launcher requires author approval before an agent runs. Remote users need a reachable HTTPS service, which you can run on your own infrastructure.
 

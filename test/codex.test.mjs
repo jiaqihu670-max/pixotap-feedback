@@ -2,11 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { configuration, initPlayer } from '../codex.mjs'
+import { configuration, initPlayer, localConfiguration } from '../codex.mjs'
 import { service } from '../server.mjs'
 import { runOnce } from '../runner.mjs'
 
@@ -15,6 +15,23 @@ function workspace(t) {
   t.after(() => rmSync(home, { recursive: true, force: true }))
   return home
 }
+
+test('custom Codex CLI keeps author access in the kit only, independently of the built-in demo', (t) => {
+  const dir = workspace(t)
+  const home = join(dir, 'kit', '.codex-local')
+  const project = initPlayer(join(dir, 'target'))
+  const session = localConfiguration(home, project)
+  assert.equal(session.authorKeyFile, join(session.dir, 'author.key'))
+  assert.ok(session.authorKeyFile.startsWith(home))
+  assert.match(session.adminToken, /^[a-f0-9]{64}$/)
+  assert.equal(localConfiguration(home, project).adminToken, session.adminToken)
+  assert.ok(!JSON.stringify(session.config).includes(session.adminToken))
+  assert.ok(!JSON.stringify(session.codex).includes(session.adminToken))
+  assert.ok(!existsSync(join(project.repo, 'author.key')))
+  const demo = localConfiguration(home)
+  assert.equal(demo.adminToken, undefined)
+  assert.ok(!existsSync(join(demo.dir, 'author.key')))
+})
 
 test('local Codex service rejects automation, waits for author, tests and persists the approved change', async (t) => {
   const home = workspace(t)

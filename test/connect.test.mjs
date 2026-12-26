@@ -1,11 +1,24 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
 import { service } from '../server.mjs'
 import { kitFiles } from '../lib/kit.mjs'
@@ -40,6 +53,83 @@ async function getKit(t, dir) {
   run(kit, 'tar', '-xzf', bundle)
   return kit
 }
+
+test('manual CLI requires an owner by default, leaves demo alone and never bootstraps a network secret', async (t) => {
+  const dir = fixture(t)
+  const main = fileURLToPath(new URL('../server.mjs', import.meta.url))
+  const env = { PATH: process.env.PATH, PORT: '0', HOST: '127.0.0.1' }
+  async function launch(options, verify, ...args) {
+    const child = spawn(process.execPath, [main, ...args], {
+      cwd: dir,
+      env: { ...env, ...options },
+      timeout: 8000,
+    })
+    const closed = once(child, 'close')
+    const ready = args.includes('--demo')
+      ? 'Local author access enabled'
+      : options.PIXOTAP_ADMIN_TOKEN
+        ? '/pixotap.js'
+        : 'author.key'
+    let output = ''
+    try {
+      for await (const chunk of child.stdout) {
+        output += chunk
+        if (!output.includes(ready)) continue
+        const [origin] = output.match(/http:\/\/127\.0\.0\.1:\d+/)
+        await verify(origin)
+        break
+      }
+    } finally {
+      child.kill()
+      await closed
+    }
+    assert.ok(output.includes(ready))
+    return output
+  }
+  for (const options of [{}, { PIXOTAP_DATA: 'local inbox' }]) {
+    const key = join(dir, options.PIXOTAP_DATA || '.data', 'author.key')
+    const output = await launch(options, async (origin) => {
+      const headers = { 'X-PixoTap': 'author' }
+      const state = () => fetch(origin + '/api/admin/state', { headers })
+      assert.equal((await state()).status, 401)
+      headers.Authorization = 'Bearer ' + readFileSync(key, 'utf8')
+      assert.equal((await state()).status, 200)
+    })
+    assert.ok(output.includes('author.key'))
+    assert.ok(!output.includes(readFileSync(key, 'utf8')))
+  }
+  await launch(
+    {},
+    async (origin) => {
+      assert.equal((await (await fetch(origin + '/api/config')).json()).login, false)
+    },
+    '--demo',
+  )
+  assert.ok(!existsSync(join(dir, '.demo', 'author.key')))
+  const configured = randomUUID()
+  const fromEnv = await launch(
+    { PIXOTAP_DATA: 'explicit', PIXOTAP_ADMIN_TOKEN: configured },
+    async (origin) => {
+      const headers = { 'X-PixoTap': 'author', Authorization: 'Bearer ' + configured }
+      assert.equal((await fetch(origin + '/api/admin/state', { headers })).status, 200)
+    },
+  )
+  assert.ok(!fromEnv.includes(configured))
+  assert.ok(!existsSync(join(dir, 'explicit', 'author.key')))
+  for (const options of [{ PIXOTAP_URL: 'https://feedback.example.org' }, { HOST: 'localhost' }]) {
+    assert.throws(
+      () =>
+        execFileSync(process.execPath, [main], {
+          cwd: dir,
+          env: { ...env, PIXOTAP_DATA: 'network', ...options },
+          stdio: 'pipe',
+          timeout: 3000,
+        }),
+      /Network mode/,
+    )
+    assert.ok(!existsSync(join(dir, 'network', 'author.key')))
+  }
+})
 
 test('downloaded kit provisions a real isolated Git worktree, receives and merges reports and runs only after approval', async (t) => {
   let stop
@@ -81,9 +171,19 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
       /* already stopped */
     }
   }
-  const { service: origin } = connection
+  const { service: origin, authorKeyFile, configuration } = connection
+  assert.equal(authorKeyFile, join(dirname(configuration), 'author.key'))
+  const token = readFileSync(authorKeyFile, 'utf8')
+  assert.match(token, /^[a-f0-9]{64}$/)
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(authorKeyFile).mode & 0o777, 0o600)
+    assert.equal(statSync(dirname(configuration)).mode & 0o777, 0o700)
+  }
+  assert.ok(!JSON.stringify(connection).includes(token))
+  assert.ok(!readFileSync(configuration, 'utf8').includes(token))
   assert.equal(JSON.parse(cli()).service, origin)
   const installed = readFileSync(join(repo, 'index.html'), 'utf8')
+  assert.ok(!installed.includes(token))
   assert.equal(installed.match(/\/pixotap\.js/g).length, 1)
   // A reference to the expected service in a comment must not hide a different active service.
   const other = installed.replace(origin, 'https://other.example').replace('<!-- ', '<!-- ' + origin + '/')
@@ -91,32 +191,55 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   assert.throws(() => cli(), /another service/)
   assert.equal(readFileSync(join(repo, 'index.html'), 'utf8'), other)
   writeFileSync(join(repo, 'index.html'), installed)
-  const call = (path, body) =>
+  const call = (path, body, key = token) =>
     fetch(origin + '/api/' + path, {
       method: body ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json', 'X-PixoTap': 'author', Connection: 'close' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-PixoTap': 'author',
+        Connection: 'close',
+        ...(key && { Authorization: 'Bearer ' + key }),
+      },
       body: JSON.stringify(body),
     })
   const state = () => call('admin/state').then((r) => r.json())
+  const guest = await (await call('config', undefined, null)).json()
+  assert.equal(guest.login, true)
+  assert.equal(guest.codex, null)
+  assert.equal(guest.instance, (await (await call('config')).json()).codex.instance)
+  assert.equal((await call('admin/state', undefined, null)).status, 401)
+  assert.equal((await call('admin/state', undefined, randomUUID())).status, 401)
+  // A configured service must also authenticate its author for CLI operations.
+  try {
+    writeFileSync(authorKeyFile, '0'.repeat(64))
+    assert.throws(() => cli(), /rejected this author.key/)
+    assert.throws(() => cli('--stop'), /rejected this author.key/)
+  } finally {
+    writeFileSync(authorKeyFile, token)
+  }
   for (const text of ['Save button too small', 'Make Save larger']) {
-    const res = await call('feedback', {
-      id: randomUUID(),
-      page: '/notes',
-      viewport: { width: 800, height: 600 },
-      notes: [{ target: 'save', rect: [0, 0, 0.1, 0.1], text }],
-    })
+    const res = await call(
+      'feedback',
+      {
+        id: randomUUID(),
+        page: '/notes',
+        viewport: { width: 800, height: 600 },
+        notes: [{ target: 'save', rect: [0, 0, 0.1, 0.1], text }],
+      },
+      null,
+    )
     assert.equal(res.status, 201)
   }
   const s = await state()
   assert.equal(s.pending.length, 1)
   assert.equal(s.summary.reports, 2)
   assert.equal(s.history.length, 0)
+  const approval = { action: 'approve', revision: s.revision, ids: [s.pending[0].id] }
+  assert.equal((await call('admin/decide', approval, null)).status, 401)
+  assert.equal((await call('admin/ticket', {}, null)).status, 401)
   assert.equal((await call('admin/mode', { automatic: true, confirm: 'auto', runner: true })).status, 409)
   assert.equal(git('branch', '--list', 'pixotap/*'), '')
-  assert.equal(
-    (await call('admin/decide', { action: 'approve', revision: s.revision, ids: [s.pending[0].id] })).status,
-    200,
-  )
+  assert.equal((await call('admin/decide', approval)).status, 200)
   let job
   for (let i = 0; i < 100; i++) {
     job = (await state()).history[0]
@@ -128,9 +251,24 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   assert.equal(git('rev-parse', 'HEAD'), before)
   cli('--stop')
   assert.equal(JSON.parse(cli()).service, origin)
+  assert.equal(readFileSync(authorKeyFile, 'utf8'), token)
   assert.equal((await state()).history[0].id, job.id)
   assert.equal(git('branch', '--list', 'pixotap/*').split('\n').length, 1)
   cli('--stop')
+  if (process.platform !== 'win32') {
+    const backup = authorKeyFile + '.saved'
+    renameSync(authorKeyFile, backup)
+    symlinkSync(backup, authorKeyFile)
+    assert.throws(() => cli(), /author.key/)
+    rmSync(authorKeyFile)
+    linkSync(backup, authorKeyFile)
+    assert.throws(() => cli(), /author.key/)
+    rmSync(authorKeyFile)
+    renameSync(backup, authorKeyFile)
+    chmodSync(authorKeyFile, 0o644)
+    assert.throws(() => cli(), /author.key/)
+    chmodSync(authorKeyFile, 0o600)
+  }
 })
 
 test('an approval-only server rejects automatic mode even when the remote worker is enabled', async (t) => {

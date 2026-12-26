@@ -2,20 +2,13 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from 'node:fs'
+import { closeSync, existsSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { basename, join, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { checkLogin, configuration, launch } from './codex.mjs'
+import { authorKey, privateDirectory } from './lib/author.mjs'
 import { check } from './lib/plan.mjs'
 import { validate } from './runner.mjs'
 
@@ -31,9 +24,23 @@ const options = {
   files: { type: 'string' },
   test: { type: 'string' },
   agent: { type: 'string' },
+  open: { type: 'boolean' },
   stop: { type: 'boolean' },
   serve: { type: 'string' },
 }
+
+function privateHome(home) {
+  const base = join(root, '.codex-local', 'connections')
+  check(
+    home === join(base, basename(home)) && /^[a-f0-9]{24}$/.test(basename(home)),
+    'Unexpected connection directory',
+  )
+  privateDirectory(join(root, '.codex-local'), true)
+  privateDirectory(base, true)
+  privateDirectory(home)
+}
+
+const authorHeaders = (token) => ({ 'X-PixoTap': 'author', Authorization: 'Bearer ' + token })
 
 async function newOrigin() {
   const probe = createServer()
@@ -43,15 +50,62 @@ async function newOrigin() {
   await new Promise((done) => probe.close(done))
   return 'http://127.0.0.1:' + port
 }
-async function online(record) {
-  try {
+async function online(record, token) {
+  check(/^http:\/\/127\.0\.0\.1:\d+$/.test(record.service), 'Expected a local feedback service')
+  const config = async (headers) => {
     const res = await fetch(record.service + '/api/config', {
-      signal: AbortSignal.timeout(1000),
+      headers,
+      signal: AbortSignal.timeout(1500),
       redirect: 'error',
     })
-    return (await res.json()).codex?.instance === record.instance
+    check(res.ok, 'Unexpected service on the configured port')
+    return res.json()
+  }
+  // Probe without credentials before sending anything to a previously allocated port.
+  let info
+  try {
+    info = await config()
+  } catch (e) {
+    if (e.cause?.code === 'ECONNREFUSED' || e.cause?.code === 'ECONNRESET') return false
+    throw e
+  }
+  check(
+    info.login === true && info.codex === null && info.instance === record.instance,
+    'Wrong service or unprotected worker. Stop the previous worker before connecting.',
+  )
+  const verified = await config(authorHeaders(token))
+  check(verified.codex?.instance === record.instance, 'Worker rejected this author.key')
+  return true
+}
+
+function running(pid) {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    if (err.code === 'ESRCH') return false
+    throw err
+  }
+}
+
+async function openDashboard(service, token) {
+  const opener = { darwin: '/usr/bin/open', linux: '/usr/bin/xdg-open' }[process.platform]
+  check(opener && existsSync(opener), 'Open the dashboard manually on this platform')
+  const response = await fetch(service + '/api/admin/ticket', {
+    method: 'POST',
+    headers: { ...authorHeaders(token), 'Content-Type': 'application/json' },
+    body: '{}',
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+  })
+  check(response.ok, 'Could not open an author session')
+  const { ticket } = await response.json()
+  check(typeof ticket === 'string' && /^[0-9a-f]{64}$/.test(ticket), 'Invalid author ticket')
+  try {
+    execFileSync(opener, [service + '/#authorize=' + ticket], { stdio: 'ignore', timeout: 10000 })
   } catch {
-    return false
+    // The original process error includes the arguments, including the sign-in ticket.
+    throw new Error('Could not launch the default browser')
   }
 }
 function widget(dir, entry, service, dry = false) {
@@ -147,10 +201,12 @@ async function prepare(project, home, values) {
 async function main() {
   process.umask(0o077)
   const { values } = parseArgs({ options })
+  check(!(values.open && values.stop), 'Choose --open or --stop')
   if (values.serve) {
-    const home = realpathSync(values.serve)
+    const home = values.serve
+    privateHome(home)
     const record = read(join(home, 'project.json'))
-    return launch(settings(home, record))
+    return launch({ ...settings(home, record), adminToken: authorKey(join(home, 'author.key')) })
   }
   check(values.repo, 'Expected --repo PATH. First launch also needs --test JSON and --entry or --files.')
   const project = realpathSync(values.repo)
@@ -164,16 +220,18 @@ async function main() {
   const file = join(home, 'project.json')
   const pidfile = join(home, 'worker.pid')
   if (values.stop) check(existsSync(file), 'No local connection for this project')
-  mkdirSync(home, { recursive: true, mode: 0o700 })
+  privateHome(home)
   const record = existsSync(file) ? read(file) : await prepare(project, home, values)
   check(record.project === project, 'Unexpected project configuration')
-  const active = await online(record)
+  const authorKeyFile = join(home, 'author.key')
+  const token = authorKey(authorKeyFile, true)
+  const active = await online(record, token)
   if (values.stop) {
     if (active) {
       const pid = read(pidfile)
       check(Number.isSafeInteger(pid) && pid > 1, 'Invalid local worker pid')
       const state = await fetch(record.service + '/api/admin/state', {
-        headers: { 'X-PixoTap': 'author' },
+        headers: authorHeaders(token),
         redirect: 'error',
       }).then((r) => r.json())
       check(
@@ -181,8 +239,9 @@ async function main() {
         'Wait for approved tasks to finish before stopping',
       )
       process.kill(pid, 'SIGTERM')
-      for (let i = 0; i < 40 && (await online(record)); i++) await wait(100)
-      check(!(await online(record)), 'Worker is still stopping')
+      // Once shutdown begins, the listener may disappear between the two authentication requests.
+      for (let i = 0; i < 40 && running(pid); i++) await wait(100)
+      check(!running(pid), 'Worker is still stopping')
     }
     return console.log('Stopped', record.service)
   }
@@ -204,14 +263,15 @@ async function main() {
     })
     closeSync(log)
     child.unref()
-    for (let i = 0; i < 80 && child.exitCode === null && !(await online(record)); i++) await wait(100)
+    for (let i = 0; i < 80 && child.exitCode === null && !(await online(record, token)); i++) await wait(100)
     check(
-      child.exitCode === null && (await online(record)),
+      child.exitCode === null && (await online(record, token)),
       'Worker did not start. Check ' + join(home, 'worker.log'),
     )
     write(pidfile, child.pid)
   }
   widget(project, record.entry, record.service)
+  if (values.open) await openDashboard(record.service, token)
   console.log(
     JSON.stringify(
       {
@@ -224,6 +284,7 @@ async function main() {
         base: record.base,
         files: record.files,
         configuration: file,
+        authorKeyFile,
       },
       null,
       2,

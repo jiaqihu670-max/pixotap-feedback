@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { timingSafeEqual } from 'node:crypto'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { Store } from './lib/store.mjs'
 import { check } from './lib/plan.mjs'
 import { integrationKit } from './lib/kit.mjs'
@@ -54,6 +54,22 @@ function matches(req, token) {
   const actual = Buffer.from(req.headers.authorization || '')
   return !!token && actual.length === wanted.length && timingSafeEqual(actual, wanted)
 }
+// Per-service, in-memory only. Evict oldest entries even if the opener never returns.
+function temporaryCredentials(lifetime) {
+  const entries = new Map()
+  const valid = (key) => entries.get(key) > Date.now()
+  return {
+    issue() {
+      for (const key of entries.keys()) if (!valid(key)) entries.delete(key)
+      if (entries.size >= 64) entries.delete(entries.keys().next().value)
+      const key = randomBytes(32).toString('hex')
+      entries.set(key, Date.now() + lifetime)
+      return key
+    },
+    valid,
+    revoke: (key) => entries.delete(key),
+  }
+}
 function originFor(value) {
   const url = new URL(value)
   check(
@@ -95,6 +111,9 @@ export function service({
   const store = new Store(dir, { demo, delay, runner: !!runnerToken })
   const manual = Boolean(codex || requireApproval)
   if (manual) store.toggle(false)
+  const allowTickets = Boolean(local && codex && adminToken)
+  const tickets = temporaryCredentials(60_000)
+  const sessions = temporaryCredentials(8 * 60 * 60_000)
   const clients = new Map()
   const reset = setInterval(() => clients.clear(), 60000).unref()
   const timer = setInterval(() => {
@@ -162,8 +181,27 @@ export function service({
         return json(store.submit(await readBody(req)), 201)
       }
       check(same, 'Cross-origin request denied', 403)
+      if (local && path.startsWith('/api/'))
+        check(
+          req.socket.remoteAddress === '127.0.0.1' &&
+            !Object.keys(req.headers).some((name) =>
+              /^(?:forwarded$|x-forwarded-|via$|x-real-ip$)/.test(name),
+            ),
+          'Local access only',
+          403,
+        )
+      const owner = matches(req, adminToken)
+      const session = req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+      const authorized = () => !adminToken || owner || (allowTickets && sessions.valid(session))
       if (path === '/api/config' && method === 'GET')
-        return json({ demo, login: !!adminToken, url: base, codex, requireApproval: manual })
+        return json({
+          demo,
+          login: !!adminToken,
+          url: base,
+          instance: codex?.instance,
+          codex: authorized() ? codex : null,
+          requireApproval: manual,
+        })
       if (path.startsWith('/api/runner/')) {
         check(matches(req, runnerToken), 'Runner access denied', 401)
         check(method === 'POST', 'POST only', 405)
@@ -175,25 +213,35 @@ export function service({
         }
         check(false, 'Not found', 404)
       }
-      check(path.startsWith('/api/admin/'), 'Not found', 404)
+      const redeem = path === '/api/author/redeem'
+      check(redeem || path.startsWith('/api/admin/'), 'Not found', 404)
       check(req.headers['x-pixotap'] === 'author', 'Author request required', 403)
-      if (adminToken) check(matches(req, adminToken), '作者密钥不正确', 401)
-      else
-        check(
-          local &&
-            req.socket.remoteAddress === '127.0.0.1' &&
-            !req.headers.forwarded &&
-            !req.headers['x-forwarded-for'] &&
-            !req.headers['x-forwarded-host'],
-          'Local author only',
-          403,
-        )
+      if (redeem) {
+        check(allowTickets, 'Local author sign-in only', 403)
+        check(method === 'POST', 'POST only', 405)
+        const { ticket } = await readBody(req)
+        // Check and consume synchronously. Only one of two racing requests can succeed.
+        check(tickets.valid(ticket) && tickets.revoke(ticket), '登录凭证已失效，请从应用重新打开', 401)
+        return json({ token: sessions.issue() })
+      }
+      check(authorized(), '作者密钥不正确或登录已过期', 401)
+      if (path === '/api/admin/ticket') {
+        check(allowTickets && owner, 'Local author key required', 403)
+        check(method === 'POST', 'POST only', 405)
+        return json({ ticket: tickets.issue() })
+      }
+      if (path === '/api/admin/logout') {
+        check(method === 'POST', 'POST only', 405)
+        sessions.revoke(session)
+        return json({ ok: true })
+      }
       if (method === 'GET' && path === '/api/admin/state')
         return json({ ...store.state(), runner: !!runnerToken })
       if (method === 'GET' && /^\/api\/admin\/batch\/[a-f0-9-]{36}$/.test(path))
         return json(store.batch(path.split('/').pop()))
       check(method === 'POST', 'POST only', 405)
       const body = await readBody(req)
+      check(authorized(), '登录已过期', 401)
       if (path === '/api/admin/decide') return json({ id: store.decide(body) })
       if (path === '/api/admin/mode') {
         check(!manual || body.automatic === false, '此服务仅执行作者明确批准的方案', 409)
@@ -220,14 +268,18 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   process.umask(0o077)
   const env = process.env
   const demo = process.argv.includes('--demo')
+  const addressHost = env.HOST || '127.0.0.1'
+  const data = env.PIXOTAP_DATA || '.data'
+  const local = !demo && addressHost === '127.0.0.1' && !env.PIXOTAP_URL && !env.PIXOTAP_ADMIN_TOKEN
+  const author = local ? (await import('./lib/author.mjs')).localAuthor(data) : null
   const { server, host } = service(
     demo
       ? { demo }
       : {
-          dir: env.PIXOTAP_DATA,
-          host: env.HOST || '127.0.0.1',
+          dir: data,
+          host: addressHost,
           publicUrl: env.PIXOTAP_URL,
-          adminToken: env.PIXOTAP_ADMIN_TOKEN,
+          adminToken: author?.adminToken || env.PIXOTAP_ADMIN_TOKEN,
           runnerToken: env.PIXOTAP_RUNNER_TOKEN,
           requireApproval: env.PIXOTAP_REQUIRE_APPROVAL === '1',
           allowed: (env.PIXOTAP_ORIGINS || '')
@@ -241,7 +293,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const address = (!demo && env.PIXOTAP_URL) || 'http://' + host + ':' + server.address().port
     console.log('PixoTap Feedback' + (demo ? ' · demo' : '') + '  ' + address)
     if (!demo) console.log('<script defer src="' + address + '/pixotap.js"></script>')
-    if (demo || !env.PIXOTAP_ADMIN_TOKEN)
+    if (author) console.log('作者密钥文件（仅本机）', author.authorKeyFile)
+    if (demo)
       console.log('Local author access enabled. Do not expose this port through a proxy or tunnel.')
   })
 }

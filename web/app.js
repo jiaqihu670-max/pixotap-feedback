@@ -1,6 +1,15 @@
 import { prompt as setupPrompt, download } from './install.js'
 import { player } from './player.js'
 import { icon } from './icons.js'
+// The short-lived handoff must leave the URL before the first request or route change.
+function takeTicket() {
+  if (!location.hash.startsWith('#authorize')) return null
+  const ticket = location.hash.slice('#authorize='.length)
+  const valid = /^#authorize=[a-f0-9]{64}$/.test(location.hash)
+  history.replaceState(null, '', location.pathname + '#review')
+  return valid ? ticket : ''
+}
+let initialTicket = takeTicket()
 const $ = (s) => document.querySelector(s)
 const app = $('#app'),
   dialog = $('#dialog')
@@ -24,7 +33,9 @@ let state,
   timer,
   loading = false,
   dirty = false,
-  authorKey = sessionStorage.getItem('pt-author')
+  authorKey = null,
+  session = 0,
+  request = 0
 // Keep only this tab's review choices, never a copy of the raw feedback.
 const draftKey = 'pt-review-v1'
 let drafts = { groups: {} }
@@ -75,18 +86,32 @@ function toast(message) {
   $('#toast').hidden = false
   timer = setTimeout(() => ($('#toast').hidden = true), 3500)
 }
-async function api(path, body) {
+async function send(path, body, key) {
   const headers = { 'X-PixoTap': 'author' }
-  if (authorKey) headers.Authorization = 'Bearer ' + authorKey
+  if (key) headers.Authorization = 'Bearer ' + key
   if (body) headers['Content-Type'] = 'application/json'
-  const res = await fetch('/api/admin/' + path, {
+  const res = await fetch('/api/' + path, {
     method: body ? 'POST' : 'GET',
     headers,
     body: body && JSON.stringify(body),
+    redirect: 'error',
+    credentials: 'omit',
+    keepalive: path === 'admin/logout',
   })
   const data = await res.json()
   if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status })
   return data
+}
+async function api(path, body) {
+  const current = session
+  try {
+    const data = await send('admin/' + path, body, authorKey)
+    if (current !== session) throw new Error('登录状态已变化')
+    return data
+  } catch (error) {
+    if (current === session && error.status === 401) login()
+    throw error
+  }
 }
 const btn = (id, label, glyph = '', cls = 'btn') =>
   `<button id="${id}" class="${cls}">${glyph ? icon(glyph) : ''}${label}</button>`
@@ -114,21 +139,79 @@ function ask(title, info, label, action) {
     }
   }
 }
+function clearAuthor() {
+  session++
+  request++
+  loading = dirty = false
+  authorKey = config = state = view = null
+  deck?.destroy()
+  deck = null
+  window.PixoTapFeedback?.destroy()
+  tab = 'pending'
+  drafts = { groups: {} }
+  sessionStorage.removeItem('pt-author')
+  sessionStorage.removeItem(draftKey)
+  dialog.close()
+  dialog.replaceChildren()
+  delete dialog.dataset.batch
+  $('#nav').replaceChildren()
+  app.replaceChildren()
+  $('#toast').hidden = true
+  $('#toast').textContent = ''
+}
 function login() {
-  app.innerHTML = `<form class="card login"><img width="48" src="/pixotap.png" alt=""><h1>作者工作台</h1>
-    <p>输入此服务的管理员密钥来管理反馈。</p><input aria-label="管理员密钥" name="key" type="password" required autocomplete="current-password">
-    <button class="btn primary">进入工作台</button></form>`
-  $('form').onsubmit = async (e) => {
+  clearAuthor()
+  app.innerHTML = `<form class="card login"><img width="48" src="/pixotap.png" alt=""><h1>验证身份</h1>
+    <p>请使用此服务的管理员密钥登录。</p><input aria-label="管理员密钥" name="key" type="password" required autocomplete="current-password">
+    <button class="btn primary">登录</button></form>`
+  $('form').onsubmit = (e) => {
     e.preventDefault()
-    authorKey = new FormData(e.target).get('key').trim()
-    try {
-      state = await api('state')
-      sessionStorage.setItem('pt-author', authorKey)
-      route()
-    } catch (err) {
-      authorKey = null
-      toast(err.message)
+    e.target.querySelector('button').disabled = true
+    enter(new FormData(e.target).get('key').trim())
+  }
+}
+async function enter(key, ticket = null) {
+  if (ticket !== null) clearAuthor()
+  const current = ++session
+  try {
+    if (ticket !== null) {
+      if (!ticket) throw new Error()
+      const result = await send('author/redeem', { ticket })
+      if (!result.token) throw new Error()
+      key = result.token
+      ticket = null
     }
+    const settings = await send('config', undefined, key)
+    if (current !== session) return
+    if (settings.login && !key) return login()
+    const next = await send('admin/state', undefined, key)
+    if (current !== session) return
+    config = settings
+    state = next
+    authorKey = settings.login ? key : null
+    if (authorKey) sessionStorage.setItem('pt-author', authorKey)
+    else sessionStorage.removeItem('pt-author')
+    route()
+  } catch (error) {
+    if (current !== session) return
+    login()
+    toast(
+      ticket !== null
+        ? '授权链接已失效，请从应用重新打开。'
+        : error.status === 401
+          ? '身份验证失败，请重新登录。'
+          : '连接失败，请检查反馈服务。',
+    )
+  }
+}
+async function logout() {
+  const pending = send('admin/logout', {}, authorKey)
+  login()
+  const current = session
+  try {
+    await pending
+  } catch {
+    if (session === current) toast('本标签页已退出，暂时无法确认服务端会话状态。')
   }
 }
 function nav() {
@@ -242,10 +325,12 @@ function install(manual) {
     b.onclick = () => copy(b.previousElementSibling.textContent)
 }
 async function copy(text) {
+  const current = session
   try {
     await navigator.clipboard.writeText(text)
-    toast('已复制')
+    if (session === current) toast('已复制')
   } catch {
+    if (session !== current) return
     modal('选择并复制', '<textarea readonly></textarea>')
     $('dialog textarea').value = text
     $('dialog textarea').select()
@@ -385,12 +470,7 @@ function review() {
     </section>
     <div class="demo-foot"><span><i></i>${codex ? escape(agentLabel()) + ' · 逐批审批 · 仅限本地 Git' : config.demo ? '演示数据库 · 仅更改本地播放器' : state.runner ? '已启用运行器接口' : '文件交付 · 未启用运行器'}</span>
     ${config.login ? '<button class="link" id="exit">退出登录</button>' : ''}</div>`
-  if ($('#exit'))
-    $('#exit').onclick = () => {
-      sessionStorage.removeItem('pt-author')
-      sessionStorage.removeItem(draftKey)
-      location.reload()
-    }
+  if ($('#exit')) $('#exit').onclick = logout
   $('#reload').onclick = () => refresh(true)
   const summary = $('#review-summary')
   if (summary)
@@ -440,7 +520,8 @@ function review() {
       review()
       refresh()
     }
-  for (const b of app.querySelectorAll('button[data-batch]')) b.onclick = () => showBatch(b.dataset.batch)
+  for (const b of app.querySelectorAll('button[data-batch]'))
+    b.onclick = () => showBatch(b.dataset.batch).catch(() => toast('无法打开处理记录。'))
   if (!$('#approve')) return
   const selected = () => [...document.querySelectorAll('input[name=group]:checked')].map((c) => c.value)
   function countSelected() {
@@ -598,9 +679,8 @@ async function showBatch(id, updated) {
         },
       )
 }
-let request = 0
 async function refresh(force = false) {
-  if (!force && (loading || dialog.open || document.hidden || (config.login && !authorKey))) return
+  if (!state || (!force && (loading || (!config.login && (dialog.open || document.hidden))))) return
   const epoch = ++request
   loading = true
   try {
@@ -627,38 +707,24 @@ async function refresh(force = false) {
       deck.update(state.player)
       $('#reset').hidden = !Object.keys(state.player).length
     }
-  } catch (e) {
-    if (e.status === 401) {
-      authorKey = null
-      login()
-    }
-    toast('工作台暂时无法更新，请检查服务连接。')
+  } catch {
+    if (epoch === request) toast('工作台暂时无法更新，请检查服务连接。')
   } finally {
     if (epoch === request) loading = false
   }
 }
-async function init() {
-  config = await (await fetch('/api/config')).json()
-  if (config.login && !authorKey) login()
-  else {
-    try {
-      state = await api('state')
-      route()
-    } catch (e) {
-      if (e.status !== 401) throw e
-      authorKey = null
-      login()
-    }
+window.addEventListener('hashchange', () => {
+  const ticket = takeTicket()
+  if (ticket !== null) return enter(null, ticket)
+  if (state) {
+    route()
+    refresh()
   }
-  window.addEventListener('hashchange', () => {
-    if (state) {
-      route()
-      refresh()
-    }
-  })
-  window.addEventListener('pixotap:sent', () => refresh(true))
-  setInterval(refresh, 3500)
-}
-init().catch(() => {
-  app.textContent = '连接失败，请确认 PixoTap Feedback 服务正在运行，然后刷新页面。'
 })
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && config?.login) location.reload()
+})
+window.addEventListener('pixotap:sent', () => refresh(true))
+setInterval(refresh, 3500)
+enter(sessionStorage.getItem('pt-author'), initialTicket)
+initialTicket = null

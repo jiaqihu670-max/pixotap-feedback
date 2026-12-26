@@ -6,7 +6,7 @@
 
 Use a separate instance and durable directory for each project. Start one Node.js 24 process on a machine with local disk storage. The bundled SQLite service is intended for a single instance. It does not include a hosted inbox, user accounts or multi-tenant isolation.
 
-Local development uses `npm start` at `http://127.0.0.1:4178`. The local dashboard trusts loopback processes. Set an author secret on shared machines. Never expose the default listener through a tunnel or public proxy.
+Local development uses `npm start` at `http://127.0.0.1:4178`. For a local non-demo CLI service, supply PIXOTAP_ADMIN_TOKEN or keep the generated author.key private in your data directory. The browser asks for the owner key on a direct visit. Projects set up with connect.mjs also support single-use sign-in. A widget never needs a key. Explicit demos and programmatic test fixtures are separate from app deployments. Never expose the default listener through a tunnel or public proxy.
 
 For a network deployment, terminate HTTPS at your proxy and route one dedicated origin to the service root. Replace the example domains below. Provision the directory for a non-root user. Generate a private secret once and keep it in your server's secret store. The following POSIX example assumes it is already set in the server environment.
 

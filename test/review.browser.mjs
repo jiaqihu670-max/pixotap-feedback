@@ -22,7 +22,10 @@ let instance,
 async function restart({ runner = false, demo = false, adminToken, codex, requireApproval = false } = {}) {
   if (instance) await new Promise((resolve) => instance.server.close(resolve))
   instance = service({
-    dir: join(root, codex ? 'agent' : demo ? 'demo' : adminToken ? 'auth' : 'real'),
+    dir: join(
+      root,
+      codex && adminToken ? 'protected' : codex ? 'agent' : demo ? 'demo' : adminToken ? 'auth' : 'real',
+    ),
     demo,
     codex,
     requireApproval,
@@ -44,7 +47,7 @@ const submit = (target, text) =>
 const state = () => instance.store.state()
 const origin = () => 'http://127.0.0.1:' + port
 
-async function openReview(width = 1200) {
+async function openReview(width = 1200, hash = 'review') {
   if (page) await page.close()
   page = await browser.newPage({ viewport: { width, height: 830 }, locale: 'zh-CN' })
   page.on('pageerror', (e) => errors.push(e))
@@ -52,7 +55,7 @@ async function openReview(width = 1200) {
     if (r.url().endsWith('/decide') || r.url().endsWith('/mode')) payloads.push(r.postDataJSON())
   })
   page.setDefaultTimeout(10000)
-  await page.goto(origin() + '/#review')
+  await page.goto(origin() + '/#' + hash)
 }
 
 const locate = (s) => page.locator(s)
@@ -123,6 +126,74 @@ async function summaryAndDecisions() {
   await click('#review-summary summary')
   assert.match(await locate('#review-summary p').innerText(), /1 份反馈.*1 项方案/)
   console.log('PASS grouped summary, hidden preference, original notes, individual approval and deferral')
+}
+
+async function protectedDashboard() {
+  const adminToken = randomUUID()
+  await restart({
+    adminToken,
+    runner: true,
+    codex: { project: 'OwnerOnly', mode: 'branch', files: ['private.swift'], instance: randomUUID() },
+  })
+  submit('play', '不要向访客展示的建议')
+  async function request(path, token, body) {
+    return fetch(origin() + '/api/admin/' + path, {
+      headers: {
+        'Content-Type': 'application/json',
+        'X-PixoTap': 'author',
+        Authorization: 'Bearer ' + token,
+      },
+      method: body ? 'POST' : 'GET',
+      body: body && JSON.stringify(body),
+    })
+  }
+  const ticket = async () => {
+    const response = await request('ticket', adminToken, {})
+    assert.equal(response.status, 200)
+    return (await response.json()).ticket
+  }
+  async function assertLocked() {
+    await locate('input[name=key]').waitFor()
+    assert.equal(await locate('#nav a, #exit, #approve, .proposal, dialog > *').count(), 0)
+    assert.doesNotMatch(await locate('body').textContent(), /工作台|OwnerOnly|不要向访客展示|未提交草稿/)
+    assert.ok(await page.evaluate(() => !sessionStorage['pt-author'] && !sessionStorage['pt-review-v1']))
+    assert.equal(page.url(), origin() + '/#review')
+  }
+  await openReview()
+  await assertLocked()
+  const once = await ticket()
+  await openReview(1200, 'authorize=' + once)
+  await locate('#approve').waitFor()
+  assert.equal(page.url(), origin() + '/#review')
+  assert.match(await locate('.review p').innerText(), /OwnerOnly/)
+  const token = await page.evaluate(() => sessionStorage.getItem('pt-author'))
+  assert.ok(token && token !== adminToken && token !== once)
+  assert.equal(await page.evaluate(() => localStorage.getItem('pt-author')), null)
+  await page.reload()
+  await locate('#approve').waitFor()
+  await edit(0, '未提交草稿')
+  const logout = page.waitForResponse(origin() + '/api/admin/logout')
+  await click('#exit')
+  await assertLocked()
+  assert.equal((await logout).status(), 200)
+  assert.equal((await request('state', token)).status, 401)
+  await openReview(390, 'authorize=' + once)
+  await assertLocked()
+  await page.goto(origin() + '/#authorize=' + (await ticket()))
+  await locate('#approve').waitFor()
+  assert.equal(page.url(), origin() + '/#review')
+  const current = await page.evaluate(() => sessionStorage.getItem('pt-author'))
+  await edit(0, '未提交草稿')
+  await click('#approve')
+  await locate('#agree').waitFor()
+  assert.equal((await request('logout', current, {})).status, 200)
+  await assertLocked()
+  await page.goto(origin() + '/#install')
+  assert.equal(await locate('#nav a, #approve, .setup-actions').count(), 0)
+  assert.equal(state().history.length, 0)
+  console.log(
+    'PASS anonymous visitor, one-time author ticket, clean URL, replay denial, sign-out and revoked dialog',
+  )
 }
 
 async function widgetPositions() {
@@ -357,6 +428,7 @@ try {
   console.log('PASS approval-only hosted service hides automation, sign out clears drafts')
   await summaryAndDecisions()
   await widgetPositions()
+  await protectedDashboard()
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

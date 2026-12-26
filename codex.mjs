@@ -13,11 +13,12 @@ import {
   rmSync,
 } from 'node:fs'
 import { createServer } from 'node:http'
-import { basename, join, resolve } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { service } from './server.mjs'
 import { runOnce, validate } from './runner.mjs'
+import { localAuthor, privateDirectory } from './lib/author.mjs'
 import { check } from './lib/plan.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
@@ -147,11 +148,11 @@ export function checkLogin() {
     throw new Error('请安装 Codex CLI 并执行 codex login，然后重新启动。')
   }
 }
-export async function launch({ config, codex, dir }) {
+export async function launch({ config, codex, dir, adminToken }) {
   const endpoint = new URL(config.service)
   check(endpoint.hostname === '127.0.0.1' && endpoint.protocol === 'http:' && endpoint.port, 'Local use only')
   const runnerToken = randomBytes(32).toString('hex')
-  const { server, store } = service({ dir, codex, runnerToken })
+  const { server, store } = service({ dir, codex, runnerToken, adminToken })
   const player = codex.preview ? playerServer(config.repo) : null
   let stop = false
   const shutdown = () => {
@@ -184,10 +185,22 @@ export async function launch({ config, codex, dir }) {
     player?.close()
   }
 }
+export function localConfiguration(home, project) {
+  const session = configuration(home, project)
+  if (!project) return session // bundled demo only
+  const repo = session.config.repo
+  check(home !== repo && !home.startsWith(repo + sep), 'Keep the feedback kit outside the target checkout')
+  privateDirectory(home, true)
+  return { ...session, ...localAuthor(session.dir) }
+}
+
 async function main() {
+  process.umask(0o077)
   const project = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : null
   checkLogin()
-  await launch(configuration(join(root, '.codex-local'), project))
+  const session = localConfiguration(join(root, '.codex-local'), project)
+  if (session.authorKeyFile) console.log('作者密钥文件（仅本机）', session.authorKeyFile)
+  await launch(session)
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   main().catch((err) => {
