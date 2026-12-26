@@ -273,7 +273,8 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
 
 test('an approval-only server rejects automatic mode even when the remote worker is enabled', async (t) => {
   const dir = fixture(t)
-  const { server, store } = service({ dir, runnerToken: randomUUID(), requireApproval: true })
+  const adminToken = randomUUID()
+  const { server, store } = service({ dir, adminToken, runnerToken: randomUUID(), requireApproval: true })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
@@ -281,7 +282,11 @@ test('an approval-only server rejects automatic mode even when the remote worker
   assert.equal((await (await fetch(base + '/api/config')).json()).requireApproval, true)
   const res = await fetch(base + '/api/admin/mode', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-PixoTap': 'author' },
+    headers: {
+      authorization: 'Bearer ' + adminToken,
+      'Content-Type': 'application/json',
+      'X-PixoTap': 'author',
+    },
     body: JSON.stringify({ automatic: true, runner: true, confirm: 'auto' }),
   })
   assert.equal(res.status, 409)
@@ -311,4 +316,37 @@ test('public guide, README and local dashboards distribute one pinned, portable 
   const result = await fetch('http://127.0.0.1:' + server.address().port + '/install.js')
   assert.match(result.headers.get('content-type'), /^text\/javascript/)
   assert.equal(await result.text(), source('docs/install.js'))
+})
+
+test('all public guide languages use the current portable version and the same two routes', async () => {
+  const { languages, promptFor, resolveLocale, repository, version } = await import('../docs/install.js')
+  const { messages } = await import('../docs/languages.js')
+  const { translations } = await import('../web/author-languages.js')
+  assert.equal(resolveLocale(['it', 'zh-Hant-HK']), 'zh-TW')
+  assert.equal(resolveLocale(['zh-Hans-TW']), 'zh-CN')
+  assert.equal(resolveLocale(['it', 'fr-CA']), 'fr')
+  assert.equal(resolveLocale(['unknown']), 'en')
+  const html = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8')
+  const ids = [...html.matchAll(/data-t="([^"]+)"/g)].map((m) => m[1])
+  const prompts = new Set()
+  for (const locale of Object.keys(languages)) {
+    for (const key of [...ids, ...Object.keys(messages.en)])
+      assert.ok(messages[locale][key], locale + ' ' + key)
+    if (!['en', 'zh-CN'].includes(locale)) {
+      assert.deepEqual(Object.keys(translations[locale]).sort(), Object.keys(translations.fr).sort())
+      for (const [key, value] of Object.entries(translations[locale])) {
+        assert.ok(value.trim(), locale + ' ' + key)
+        const tokens = (s) => s.match(/<[^>]+>|\{branch\}|&(?:lt|gt);/g)
+        assert.deepEqual(tokens(value), tokens(key))
+      }
+    }
+    const prompt = promptFor(locale)
+    prompts.add(prompt)
+    assert.ok(
+      prompt.includes(repository) && prompt.includes('v' + version) && prompt.includes('docs/CONNECT.md'),
+    )
+    assert.doesNotMatch(prompt, /127\.0\.0\.1|localhost|\/Users\/|#authorize|author\.key/)
+  }
+  assert.equal(prompts.size, Object.keys(languages).length)
+  assert.ok(readFileSync(new URL('../README.md', import.meta.url), 'utf8').includes('> ' + promptFor('en')))
 })

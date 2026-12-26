@@ -3,111 +3,251 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>PixoTap Feedback · 接入指南</title>
+    <title>PixoTap Feedback · 产品演示</title>
     <meta
       name="description"
-      content="给 AI 编程助手一句提示词，为你的项目加上反馈入口。用户框选留言，你批准后，AI 自动修改代码并测试。"
+      content="在应用内点图标，框选留言。相似意见自动归纳，作者批准后，AI 在独立分支改代码并测试。"
     />
     <link rel="icon" href="./pixotap.png" />
-    <link rel="stylesheet" href="./setup.css" />
-    <script type="module" src="./setup.js"></script>
+    <link rel="stylesheet" href="./setup.css?v=0.4.0" />
+    <script type="module" src="./setup.js?v=0.4.0"></script>
   </head>
   <body>
     <header>
       <div class="bar">
-        <a class="brand" href="./"
+        <a class="brand" href="#overview"
           ><img src="./pixotap.png" width="40" height="40" alt="" />PixoTap<span>Feedback</span></a
         >
-        <a class="github" href="https://github.com/jiaqihu670-max/pixotap-feedback" aria-label="GitHub 仓库">
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            fill="currentColor"
-            stroke="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M12 .6a11.6 11.6 0 0 0-3.67 22.6c.58.11.79-.25.79-.56v-2.19c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.03 1.78 2.72 1.26 3.38.97.1-.75.4-1.26.73-1.55-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.46-2.31 1.2-3.12-.12-.29-.52-1.47.12-3.07 0 0 .98-.31 3.19 1.19a11 11 0 0 1 5.81 0c2.21-1.5 3.19-1.19 3.19-1.19.64 1.6.24 2.78.12 3.07a4.48 4.48 0 0 1 1.19 3.12c0 4.46-2.72 5.44-5.31 5.73.42.36.79 1.07.79 2.16v3.21c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .6Z"
-            /></svg
-          >GitHub
-        </a>
-      </div>
-    </header>
-    <main>
-      <div class="title">
-        <h1>接入指南</h1>
-        <nav aria-label="接入方式">
-          <a href="#install" aria-current="page">
+        <nav id="main-nav">
+          <a href="#overview" data-t="overview" aria-current="page">产品演示</a
+          ><a href="#install" data-t="install">安装</a>
+        </nav>
+        <div class="tools">
+          <label class="language">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
-                d="M9 3C10 9 11 11 17 12C11 13 10 15 9 21C8 15 7 13 1 12C7 11 8 9 9 3ZM19 2v6m-3-3h6m-3 11v5m-2.5-2.5h5"
-              /></svg
-            >AI 接入
-          </a>
-          <a href="#install/manual">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16" /></svg
-            >手动接入
-          </a>
-        </nav>
-      </div>
-      <section id="ai" aria-labelledby="ai-heading">
-        <h2 id="ai-heading">把这段话发给你的 AI 编程助手</h2>
-        <p id="prompt" tabindex="0">正在加载提示词…</p>
-        <div class="actions">
-          <a
-            class="download"
-            href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.3.0/PixoTap-Feedback-0.3.0.zip"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4" /></svg
-            >下载 ZIP<span>v0.3.0</span>
-          </a>
-          <button id="copy-prompt" type="button" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="8" y="8" width="13" height="13" rx="2" />
-              <path d="M16 5V3H3v13h2" />
+                d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M2.5 12h19M12 2.5c-5.6 5.6-5.6 13.4 0 19 5.6-5.6 5.6-13.4 0-19"
+              />
             </svg>
-            <span aria-live="polite">复制提示词</span>
-          </button>
+            <span id="locale-text" aria-hidden="true"></span
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            <select id="language" aria-label="语言"></select>
+          </label>
+          <a class="github" href="https://github.com/jiaqihu670-max/pixotap-feedback" aria-label="GitHub">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="currentColor"
+              stroke="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M12 .6a11.6 11.6 0 0 0-3.67 22.6c.58.11.79-.25.79-.56v-2.19c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.03 1.78 2.72 1.26 3.38.97.1-.75.4-1.26.73-1.55-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.46-2.31 1.2-3.12-.12-.29-.52-1.47.12-3.07 0 0 .98-.31 3.19 1.19a11 11 0 0 1 5.81 0c2.21-1.5 3.19-1.19 3.19-1.19.64 1.6.24 2.78.12 3.07a4.48 4.48 0 0 1 1.19 3.12c0 4.46-2.72 5.44-5.31 5.73.42.36.79 1.07.79 2.16v3.21c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .6Z"
+              /></svg
+            ><span>GitHub</span>
+          </a>
         </div>
-        <p id="copy-help" role="status" hidden>已选中提示词，请用系统的复制功能。</p>
-        <noscript
-          >请从<a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.3.0/README.zh-CN.md"
-            >中文指南</a
-          >复制提示词，或直接下载 ZIP。</noscript
+      </div>
+    </header>
+    <noscript
+      ><p>
+        <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.4.0/README.zh-CN.md"
+          >中文接入说明</a
         >
-      </section>
-      <section id="manual" aria-labelledby="manual-heading" hidden>
-        <h2 id="manual-heading">在自己的项目中接入</h2>
-        <ol>
-          <li>
+        ·
+        <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.4.0/README.md">English guide</a> ·
+        <a
+          class="download"
+          href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip"
+          ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4" /></svg
+          ><span data-t="download">下载 ZIP</span><small>v0.4.0</small></a
+        >
+      </p></noscript
+    >
+    <main>
+      <article id="overview">
+        <div class="intro">
+          <h1 tabindex="-1">
+            <span data-t="first">用户圈出问题，</span> <span data-t="second">你批准，AI 来改。</span>
+          </h1>
+          <p data-t="lead">
+            给网站或应用加一个反馈图标。用户无需登录，点一下就能框选留言。相似建议会自动归纳，只有通过验证的作者能在工作台查看和审批。
+          </p>
+          <a class="primary" href="#install"
+            ><span data-t="start">开始安装</span
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg
+          ></a>
+        </div>
+        <section class="walkthrough" data-step="0" aria-labelledby="demo-title">
+          <div class="scene">
+            <div class="caption">
+              <span id="demo-title" data-t="demo"></span><span class="sep">/</span><b id="perspective"></b>
+            </div>
+            <div class="player">
+              <svg
+                class="cover"
+                viewBox="0 0 420 150"
+                preserveAspectRatio="xMidYMid slice"
+                aria-hidden="true"
+              >
+                <rect width="420" height="150" fill="#ffdb9e" />
+                <circle cx="268" cy="71" r="46" fill="#f76137" />
+                <path d="M0 43 90 82 141 64 225 100 284 88 364 60 420 59V150H0Z" fill="#e49660" />
+                <path
+                  d="M0 50 18 61 41 62 69 74 87 81 121 84 156 97 199 102 250 115 306 108 348 91 393 83 420 67V150H0Z"
+                  fill="#a25e48"
+                />
+                <path d="M0 110 94 113 128 115 190 112 295 113 420 108V150H0Z" fill="#f4bd7c" />
+                <path
+                  d="M261 113h23l-33 4 43 2-48 5 45 2-65 7 89 8h-70l12-5-61-4 64-5-34-4 41-4-25-2Z"
+                  fill="#fff1c7"
+                />
+                <path
+                  d="M0 67 27 66 93 93 116 98 168 111 205 115H0ZM420 60 391 75 374 78 352 90 330 95 317 107 285 112H420Z"
+                  fill="#365552"
+                />
+                <path
+                  d="M0 94Q85 121 122 123T225 150H0ZM420 91 362 100 321 122 286 130 264 143 217 150H420Z"
+                  fill="#163a39"
+                />
+                <g fill="#163a39">
+                  <path id="fir" d="M0 0-7 22-4 21-11 37-7 36-14 53H14L7 36 11 37 4 21 7 22Z" />
+                  <use href="#fir" transform="translate(6 21) scale(2.1)" />
+                  <use href="#fir" transform="translate(47 44) scale(1.5)" />
+                  <use href="#fir" transform="translate(76 69) scale(1)" />
+                  <use href="#fir" transform="translate(93 84) scale(0.84)" />
+                  <use href="#fir" transform="translate(113 95) scale(0.7)" />
+                  <use href="#fir" transform="translate(150 113) scale(0.4)" />
+                  <use href="#fir" transform="translate(407 33) scale(1.5)" />
+                  <use href="#fir" transform="translate(380 59) scale(1.15)" />
+                  <use href="#fir" transform="translate(351 86) scale(0.7)" />
+                  <use href="#fir" transform="translate(330 90) scale(0.7)" />
+                  <use href="#fir" transform="translate(312 103) scale(0.55)" />
+                </g>
+                <path
+                  d="M130 42q7-1 12 5 2-6 8-8m16-10q5-1 10 3 2-4 6-5m-12 24q4-1 8 2 2-4 6-5"
+                  fill="none"
+                  stroke="#3a4141"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+                <filter id="noise">
+                  <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch" />
+                </filter>
+                <rect width="100%" height="100%" opacity=".12" filter="url(#noise)" />
+              </svg>
+              <div class="track"><strong>Forest Radio</strong><small>01:28 &nbsp; / &nbsp; 03:42</small></div>
+              <div class="progress"></div>
+              <div class="controls">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14m14 0L9 12l10-7Z" /></svg>
+                <div class="target">
+                  <div class="play">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z" /></svg>
+                  </div>
+                </div>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7Z" /></svg>
+              </div>
+              <button type="button" id="feedback" data-next="1">
+                <img src="./pixotap.png" width="40" height="40" alt="" />
+              </button>
+            </div>
+            <div class="comment">
+              <span data-t="note"></span
+              ><button type="button" id="send" data-next="1">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7" /></svg>
+              </button>
+            </div>
+            <div class="review">
+              <div class="summary">
+                <img src="./pixotap.png" width="40" height="40" alt="" /><span data-t="summary"></span>
+              </div>
+              <strong data-t="change"></strong>
+              <p data-t="note"></p>
+              <button type="button" id="approve" data-next="2">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg
+                ><span data-t="approve"></span>
+              </button>
+            </div>
+            <div class="success">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg
+              ><span data-t="done"></span>
+            </div>
+          </div>
+          <div class="steps">
+            <button type="button" data-show="0"><b>1</b><span data-t="step1"></span></button
+            ><button type="button" data-show="1"><b>2</b><span data-t="step2"></span></button
+            ><button type="button" data-show="2"><b>3</b><span data-t="step3"></span></button>
+            <button type="button" id="toggle" aria-label="暂停演示">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12m8-12v12" /></svg
+              ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7Z" /></svg>
+            </button>
+          </div>
+        </section>
+      </article>
+      <article id="install" hidden>
+        <div class="title">
+          <h1 tabindex="-1" data-t="install"></h1>
+          <nav id="methods">
+            <a href="#install"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M9 3C10 9 11 11 17 12C11 13 10 15 9 21C8 15 7 13 1 12C7 11 8 9 9 3ZM19 2v6m-3-3h6m-3 11v5m-2.5-2.5h5"
+                /></svg
+              ><span data-t="aiTab"></span
+            ></a>
+            <a href="#install/manual"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16" /></svg
+              ><span data-t="manualTab"></span
+            ></a>
+          </nav>
+        </div>
+        <section id="ai">
+          <h2 data-t="instruction"></h2>
+          <p id="prompt" tabindex="0"></p>
+          <div class="actions">
             <a
               class="download"
-              href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.3.0/PixoTap-Feedback-0.3.0.zip"
-              >下载 v0.3.0 ZIP</a
-            >，解压到项目目录之外。准备好 Node.js 24+、Git 和已登录的 Codex CLI。
-          </li>
-          <li>
-            在解压目录执行下方命令。静态网页示例使用已提交的 index.html，替换为你的项目路径和真实测试命令。
-            <pre><code>node connect.mjs --repo "/path/to/app" --entry index.html --test '["node","--test"]'</code></pre>
-          </li>
-          <li>
-            打开命令返回的工作台，在应用里提交一条测试反馈。确认后，编程助手会在独立分支修改代码并运行测试。
-          </li>
-        </ol>
-        <div class="more">
-          <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.3.0/docs/CONNECT.md"
-            >更多接入方式 ↗</a
+              href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4" /></svg
+              ><span data-t="download">下载 ZIP</span><small>v0.4.0</small></a
+            >
+            <button type="button" class="primary" id="copy-prompt" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h12v12H9zM15 5V3H3v12h2" /></svg
+              ><span aria-live="polite" data-t="copy"></span>
+            </button>
+          </div>
+          <p id="copy-help" role="status" hidden data-t="help"></p>
+          <p class="needs" data-t="needs"></p>
+        </section>
+        <section id="manual" hidden>
+          <a
+            class="download"
+            href="https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip"
+            ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4" /></svg
+            ><span data-t="download">下载 ZIP</span><small>v0.4.0</small></a
           >
-          <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.3.0/docs/API.md">公网收件 ↗</a>
-          <a href="https://github.com/jiaqihu670-max/pixotap-feedback/blob/v0.3.0/docs/RUNNER.md"
-            >自动修复 ↗</a
-          >
-        </div>
-      </section>
-      <footer>
-        使用能联网、读写项目和执行命令的编程助手。向外部用户收集反馈时，可复用自己的 HTTPS 服务。
-      </footer>
+          <ol>
+            <li data-t="manualOne"></li>
+            <li>
+              <span data-t="manualTwo"></span>
+              <pre><code>node connect.mjs --repo "/path/to/app" --entry index.html --test '["node","--test"]'</code></pre>
+            </li>
+            <li>
+              <span data-t="manualThree"></span>
+              <pre><code>node connect.mjs --repo "/path/to/app" --open</code></pre>
+            </li>
+          </ol>
+          <div class="more">
+            <a data-doc="CONNECT"><span data-t="guide"></span> ↗</a>
+            <a data-doc="API"><span data-t="api"></span> ↗</a>
+            <a data-doc="RUNNER"><span data-t="runner"></span> ↗</a>
+          </div>
+        </section>
+        <footer data-t="hosting"></footer>
+      </article>
     </main>
   </body>
 </html>

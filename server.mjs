@@ -12,6 +12,8 @@ const assets = new Map(
     ['/', 'text/html'],
     ['/app.css', 'text/css'],
     ['/app.js', 'text/javascript'],
+    ['/author-languages.js', 'text/javascript'],
+    ['/proposals.js', 'text/javascript'],
     ['/install.js', 'text/javascript', 'docs/install.js'],
     ['/icons.js', 'text/javascript'],
     ['/player.js', 'text/javascript'],
@@ -81,6 +83,7 @@ function originFor(value) {
 
 export function service({
   demo = false,
+  playerDemo = false,
   dir = demo ? '.demo' : '.data',
   host = '127.0.0.1',
   publicUrl,
@@ -100,7 +103,15 @@ export function service({
   )
   if (publicUrl)
     check(originFor(publicUrl).startsWith('https://'), 'Use an HTTPS public URL behind a TLS proxy')
-  if (adminToken) check(adminToken.length >= 32, 'Admin secret needs at least 32 characters')
+  check(
+    (local && (demo || (playerDemo && codex?.preview))) || !!adminToken,
+    'An author key is required outside the bundled local demos',
+  )
+  if (adminToken)
+    check(
+      typeof adminToken === 'string' && adminToken.length >= 32,
+      'Admin secret needs at least 32 characters',
+    )
   if (runnerToken)
     check(
       !demo && runnerToken.length >= 32 && runnerToken !== adminToken,
@@ -294,7 +305,6 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     console.log('PixoTap Feedback' + (demo ? ' · demo' : '') + '  ' + address)
     if (!demo) console.log('<script defer src="' + address + '/pixotap.js"></script>')
     if (author) console.log('作者密钥文件（仅本机）', author.authorKeyFile)
-    if (demo)
-      console.log('Local author access enabled. Do not expose this port through a proxy or tunnel.')
+    if (demo) console.log('Local author access enabled. Do not expose this port through a proxy or tunnel.')
   })
 }

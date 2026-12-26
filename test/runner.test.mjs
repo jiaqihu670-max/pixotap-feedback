@@ -85,7 +85,7 @@ test('failed test, dirty branch and unsafe path cannot land changes', async (t) 
 test('automatic queue to runner to tested local fast-forward, once only', async (t) => {
   const { git, root, config } = project(t)
   const runnerToken = randomUUID()
-  const { server, store } = service({ dir: join(root, 'db'), runnerToken, delay: 1000 })
+  const { server, store } = service({ dir: join(root, 'db'), adminToken: randomUUID(), runnerToken, delay: 1000 })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())

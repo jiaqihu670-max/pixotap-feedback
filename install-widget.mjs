@@ -114,7 +114,7 @@ function install() {
   const position = values.position ?? 'bottom-right'
   if (!positions.includes(position)) throw new Error('可选位置为 ' + positions.join(' | '))
   const attr = values.position ? ` data-position="${position}"` : ''
-  const snippet = `<script defer src="${base}/pixotap.js"${attr}></script>`
+  const snippet = `<script defer src="${base}/pixotap.js" data-locale="auto"${attr}></script>`
   const stat = lstatSync(file)
   if (!stat.isFile() || stat.nlink !== 1) throw new Error('请直接指定普通 HTML 文件，不能使用链接。')
   const source = readFileSync(file)

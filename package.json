@@ -1,6 +1,6 @@
 {
   "name": "pixotap-feedback",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "From annotated product feedback to an approved coding-agent brief.",
   "private": true,
   "type": "module",

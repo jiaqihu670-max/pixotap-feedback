@@ -131,3 +131,10 @@ test('author tickets and tab sessions expire on the server', async (t) => {
   Date.now.mock.mockImplementation(() => now + 60_000 + 8 * 60 * 60_000)
   assert.equal((await call('admin/state', bearer(token))).status, 401)
 })
+
+test('embedding the service programmatically cannot accidentally create an open dashboard', () => {
+  assert.throws(() => service({}), /author key/)
+  assert.throws(() => service({ runnerToken, codex }), /author key/)
+  assert.throws(() => service({ runnerToken, codex, playerDemo: true }), /author key/)
+  assert.throws(() => service({ adminToken: '' }), /author key/)
+})

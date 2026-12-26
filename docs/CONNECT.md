@@ -1,4 +1,25 @@
-# 接入 PixoTap Feedback 0.3 · 给编程助手
+# PixoTap Feedback v0.4.0 · Integration guide for coding assistants
+
+[中文操作说明](#中文操作说明) · [Walkthrough](https://jiaqihu670-max.github.io/pixotap-feedback/) · [AI setup](https://jiaqihu670-max.github.io/pixotap-feedback/#install) · [Self-hosting](https://jiaqihu670-max.github.io/pixotap-feedback/#install/manual)
+
+## English quick start
+
+Perform the integration and checks in the user's project. Reply in their language. Preserve their work. Keep the feedback icon public and the review dashboard private. Never approve real suggestions, enable unattended approval, push changes or publish the app.
+
+1. **Get the kit.** Use an existing v0.4.0 checkout or [download the release ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip) to a persistent private location outside the app repository and any web root. Verify the source, version in `package.json` and scripts. Check for an [existing connection](RUNNER.md#setup-from-the-ai-prompt) before installing. The public site only distributes the guide and code.
+2. **Choose the environment.** For users on other devices, use an authorized HTTPS host as described below. If unavailable, complete local integration and state exactly what is still needed for remote users. Never ship a loopback address or expose the local demo. A working local setup requires Node.js 24+, Git, a signed-in Codex CLI or a configured noninteractive coding agent, clean tracked UI files and a meaningful test command that works in a fresh clone.
+3. **Connect a local project.** From the kit directory, adapt this example to the actual Git root, tracked entry, allowed files and tests. The launcher creates a dedicated worktree and starts the local service and worker. The worker tests approved fixes and creates local branches.
+
+~~~sh
+node connect.mjs --repo "/path/to/app" --entry index.html --files '["index.html","src/style.css"]' --test '["node","--test"]'
+~~~
+
+4. **Embed only the feedback icon.** For a tracked HTML entry, `--entry` installs the widget. Otherwise omit it, retain `--files` and integrate the returned widget URL once in the web app's root layout. For SwiftUI use [the root modifier](../README.md#swiftui). Other stacks can [send the same payload](API.md#send-a-report). New automatic installs use `data-locale="auto"` to follow each browser. For an app with a user-selected language, bind the widget to that language instead. Keep author buttons, login links, keys, private configuration and worker controls out of the public app.
+5. **For a public project**, deploy one [HTTPS inbox](API.md#hosting) per app on the creator's authorized infrastructure. Use durable storage, allowed origins, separate private admin and worker tokens, and `PIXOTAP_REQUIRE_APPROVAL=1`. Point clients to that HTTPS origin. Run a [dedicated worker](RUNNER.md#separate-service-and-worker) on an isolated development machine with the same runner token, the server origin, a clean checkout, `branch` mode, a file allowlist and tests. Keep it online with `node runner.mjs runner.local.json`. The author signs in on the trusted HTTPS origin.
+6. **Verify both roles.** Use isolated test data. A guest can send feedback and cannot read reports, see batches, approve or claim jobs, even with the dashboard URL. Check that the author can sign in, review, hide summaries and sign out. Verify no code changes before approval. Only approve synthetic test batches in a disposable project. Check the worker, test result and local branch. Report checks actually completed.
+7. **Open the local dashboard for the author.** On the author's own Mac or Linux desktop with a browser, run `node connect.mjs --repo "/path/to/app" --open` after verification. Otherwise have the author sign in privately using the local key file identified by the launcher. Give only the credential-free dashboard address, kit location and commands to reopen or stop the connection (`--stop`). Never print keys, private configuration or one-time sign-in URLs in chat, logs or screenshots.
+
+## 中文操作说明
 
 目标是完成接入、自测和启动，并把作者工作台交付给创作者。自己执行可执行的步骤。先核实当前应用和已有服务，保留用户改动。不要批准真实反馈，不要替创作者打开免审批，不要把凭证放进提示词、网页或版本库。
 
@@ -6,13 +27,13 @@
 
 所有人都能在产品内点 PixoTap 图标、框选并提交建议。默认只放图标，设置“提交反馈”辅助功能标签。用户界面不要放工作台、管理员登录、反馈数量或任务记录。网页脚本与 SwiftUI 组件只需要公开的收件地址。
 
-作者工作台独立于提交入口。使用当前源码的作者启动器时，在作者电脑运行 `node connect.mjs --repo "/path/to/app" --open` 即可打开。若当前工具包不支持 --open，请根据该版本的说明使用独立、受保护的工作台。需要在作者自己的应用里提供入口时，必须先用已验证的作者身份确认授权，不能只判断本机地址、客户端开关或隐藏按钮。普通用户不能启动运行器。不要把作者密钥、登录票据或运行器密钥放入客户端、安装包、日志、截图或 AI 对话。
+作者工作台独立于提交入口。需要在作者自己的应用里提供入口时，必须先用已验证的作者身份确认授权，不能只判断本机地址、客户端开关或隐藏按钮。普通用户不能启动运行器。不要把作者密钥、登录票据、运行器密钥或配置放入客户端、安装包、日志、截图或 AI 对话。新接入默认用 `data-locale="auto"` 跟随每个访问者的浏览器。应用有用户自选语言时，优先绑定到应用当前语言。
 
 分别验收两种身份。无凭据的用户应能提交，但无法读取反馈、查看批次、审批或领取任务。作者可登录、查看、批准和退出。用访客窗口确认退出后不能恢复工作台内容。不要在交付中提供带有凭据的链接。
 
 ## 获取相同版本
 
-从公开仓库 https://github.com/jiaqihu670-max/pixotap-feedback 获取标签 v0.3.0。若已检出或解压本版，就使用现有目录，避免重复安装。没有本地副本时，用 git clone --depth 1 --branch v0.3.0 https://github.com/jiaqihu670-max/pixotap-feedback.git ，或直接[下载 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.3.0/PixoTap-Feedback-0.3.0.zip)。如果发行附件不可用，使用[标签归档](https://github.com/jiaqihu670-max/pixotap-feedback/archive/refs/tags/v0.3.0.zip)。无需向创作者索取源码包。
+若已检出或解压本版，就使用现有目录，避免重复安装。从旧版本升级请先[停止原有运行器并保留连接目录](RUNNER.md#setup-from-the-ai-prompt)。没有本地副本时，用 `git clone --depth 1 --branch v0.4.0 https://github.com/jiaqihu670-max/pixotap-feedback.git`，或直接[下载 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip)。如果发行附件不可用，使用[标签归档](https://github.com/jiaqihu670-max/pixotap-feedback/archive/refs/tags/v0.4.0.zip)。无需向创作者索取源码包。
 
 核对来源、package.json 版本和安装脚本。安装在独立持久目录，放在目标仓库和网站公开目录之外。不要把反馈或密钥发到下载站点。已运行的自托管实例也能从它自己的 /feedback-kit.tar.gz 导出同版本公开代码。GitHub Pages 只负责展示指南，不提供收件、审批或执行服务。
 
@@ -32,7 +53,7 @@ node connect.mjs --repo "/path/to/app" --entry index.html --files '["index.html"
 ~~~
 
 - 普通网页或 Vite 的 HTML 入口可以用 --entry。只选 Git 已跟踪的 UI 文件。使用能在干净副本实际验证项目行为的测试，避免没有断言的空测试。可选 --agent '["可执行文件","参数"]' 指定已获授权的助手。运行器无权代为发布。
-- 其他框架不要填 --entry。用启动器返回的服务地址接入。HTTP(S) 网页在根布局只加载一次 `<script defer src="服务地址/pixotap.js"></script>`。自定义位置使用 data-position="manual"，把带 data-pixotap-trigger 的按钮放在合适位置，图标用 /pixotap.png。对重要控件设置稳定的 data-pixotap，页面和版本不要含个人数据。不要覆盖已有手工入口。
+- 其他框架不要填 --entry。用启动器返回的服务地址接入。HTTP(S) 网页在根布局只加载一次 `<script defer src="服务地址/pixotap.js" data-locale="auto"></script>`。自定义位置使用 data-position="manual"，把带 data-pixotap-trigger 的按钮放在合适位置，图标用 /pixotap.png。对重要控件设置稳定的 data-pixotap，页面和版本不要含个人数据。不要覆盖已有手工入口。
 - SwiftUI 项目加入 native/PixoTapFeedback.swift 和 web/pixotap.png（图片名 pixotap），在全窗口根视图使用 .pixoTapFeedback(baseURL: URL(string: "服务地址")!, page: "/home")。自定义位置用 PixoTapFeedbackButton 与同一 Bool 绑定。其他原生框架、纯文件页和自定义协议按 docs/API.md 实现框选与提交，不能假定有现成插件。
 - 用 node connect.mjs --repo "/path/to/app" 检查或重启项目。加 --stop 仅停止这一套服务。保持运行器在线。记录工具包位置和重启方法，不能把临时进程称为永久托管。
 
@@ -44,4 +65,8 @@ node connect.mjs --repo "/path/to/app" --entry index.html --files '["index.html"
 
 ## 验收与交付
 
-通过 HTTP(S) 启动并打开目标应用。用隔离测试数据验证点击、框选、发送、原话保留、相似建议归并、可隐藏总结和审批前不改代码。仅在隔离测试库用测试批次验证审批后领取、测试及本地分支，绝不越权批准作者待办。确认运行器已连接。不要在正式收件箱遗留测试意见。不要为自测审批真实反馈。告知创作者反馈入口、作者工作台、已验证的能力、仍需什么权限和停止方法。不要推送、发布或冒充已完成未验证的步骤。
+通过 HTTP(S) 启动网页应用，原生应用在对应平台打开。用隔离测试数据验证点击、框选、发送、原话保留、相似建议归并、可隐藏总结和审批前不改代码。仅在隔离测试库用测试批次验证审批后领取、测试及本地分支，绝不越权批准作者待办。确认运行器已连接。不要在正式收件箱遗留测试意见。
+
+本机接入验收后，在作者自己的 Mac 或有 `xdg-open` 的 Linux 桌面上，从工具包目录执行 `node connect.mjs --repo "/path/to/app" --open`，直接为作者打开工作台。没有可用的桌面浏览器时，让作者在自己的设备上根据启动器输出的 `authorKeyFile` 字段找到本机文件，私下输入密钥。公网部署时由作者在可信 HTTPS 域名登录。不要向作者索取密钥或发送临时登录链接。
+
+用创作者的语言交付反馈入口、不带凭据的工作台地址、工具包位置、重新打开及停止命令。说明验收结果和还缺的权限。不要推送、发布或冒充已完成未验证的步骤。

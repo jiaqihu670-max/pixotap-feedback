@@ -2,28 +2,34 @@
 
 **让用户在应用里框出问题，把多个人的建议合成一份编程助手可以执行的任务。**
 
-[English](README.md) · [下载源码 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.3.0/PixoTap-Feedback-0.3.0.zip) · [查看任务文件示例](docs/example-brief.md) · [其他平台接口](docs/API.md)
+[English](README.md) · [下载源码 ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip) · [查看任务文件示例](docs/example-brief.md) · [其他平台接口](docs/API.md)
 
 这是 PixoTap 生态中面向独立开发者的子项目。每个开发者运行自己的服务，反馈进入自己的 SQLite 数据库。收集、归并、审批和导出都无需注册账号或配置 AI 密钥。
 
 ## 让 AI 接入
 
-打开[公开接入指南](https://jiaqihu670-max.github.io/pixotap-feedback/)，复制提示词，粘贴给能联网、读写项目和执行命令的编程助手。助手会从 GitHub 获取对应版本，不用你下载或转发文件。想自己配置时可切到「手动接入」。
+先看[首页演示](https://jiaqihu670-max.github.io/pixotap-feedback/)，再到[安装页复制提示词](https://jiaqihu670-max.github.io/pixotap-feedback/#install)，粘贴给能联网、读写项目和执行命令的编程助手。助手会从 GitHub 获取对应版本，按[接入说明](docs/CONNECT.md)操作。无需转发源码包，也可以选择[自行部署](https://jiaqihu670-max.github.io/pixotap-feedback/#install/manual)。
 
-> 请从 https://github.com/jiaqihu670-max/pixotap-feedback 下载 v0.3.0 到项目外，先读 docs/CONNECT.md，为当前项目接入 PixoTap，普通用户只显示反馈图标，可框选留言。仅向验证通过的作者显示工作台和可隐藏的自动总结，只有我点批准后才让我的编程助手在独立分支修复并测试，不推送、不发布，完成自测后给我工作台地址。
+> 请从 https://github.com/jiaqihu670-max/pixotap-feedback 下载 v0.4.0 到项目外，先读 docs/CONNECT.md，再直接为当前项目接入 PixoTap。普通用户只看到反馈图标，可免登录框选留言。只有验证通过的作者能进入工作台，查看可隐藏的自动总结并审批。只有我点批准后，才让我的 AI 在独立分支修改代码并测试，不推送、不发布。请分别验证两种身份，在作者端打开工作台，勿分享凭据。
 
-用户端只放反馈图标，普通用户不需要登录。工作台仅供通过身份验证的作者使用。不要把作者凭据、审批入口或运行器配置打进用户安装包。当前源码的项目启动器支持在作者电脑运行 `node connect.mjs --repo "/path/to/app" --open`，会自动打开一次性授权的工作台。已发布的 v0.3.0 不含这一新增命令选项。
+**普通用户**在应用里只看到反馈图标，无需登录即可框选留言。公开页面、作者工作台和反馈组件支持简体中文、繁体中文、英语、日语、韩语、西班牙语、法语、德语和葡萄牙语。自动接入的网页组件默认跟随浏览器语言。手动省略 `data-locale` 时优先跟随页面语言。
 
-自动总结在收件端按本地规则生成。作者可隐藏总结、逐项查看原话、编辑、批准、搁置或批量处理。摘要与合并可能误判，不会因低频自动丢弃建议。外部用户需要能访问的 HTTPS 收件服务。开发者可以复用自己的主机，修复任务由开发机上的运行器领取，代码无需常驻收件服务器。[接入助手说明](docs/CONNECT.md)
+**只有验证通过的作者**能进入工作台查看和审批。通过助手接入后，在作者自己的 Mac 或 Linux 桌面上进入工具包目录，运行 `node connect.mjs --repo "/path/to/app" --open` 即可重新打开工作台。保管好密钥和一次性登录链接。不要把审批入口、作者凭据或运行器配置打进用户安装包。
+
+从 v0.3.0 升级时，先在原工具包目录运行 `node connect.mjs --repo "/path/to/app" --stop`，保留原有 `.codex-local/` 和项目路径，更新工具包后再用 `--open` 打开。详见[升级说明](docs/RUNNER.md#setup-from-the-ai-prompt)。
+
+自动总结在收件端按本地规则生成。作者可隐藏总结、逐项查看原话、编辑、批准、搁置或批量处理。摘要与合并可能误判，不会因低频自动丢弃建议。外部用户需要能访问的 HTTPS 收件服务。开发者可以复用自己的主机，修复任务由开发机上的运行器领取，代码无需常驻收件服务器。
 
 ![在播放器上框选播放键并写下建议](docs/feedback.png)
 
 ## 先试一次
 
+**仅限本机演示。** `npm run demo` 和不带项目参数的 `npm run codex` 让你在同一台电脑免登录体验两种身份。禁止将演示端口对外开放，或将演示里的工作台入口复制到正式应用。
+
 安装 Node.js 24 或更高版本，运行下面三行。项目没有需要另行安装的运行依赖。
 
 ~~~sh
-git clone https://github.com/jiaqihu670-max/pixotap-feedback.git
+git clone --depth 1 --branch v0.4.0 https://github.com/jiaqihu670-max/pixotap-feedback.git
 cd pixotap-feedback
 npm run demo
 ~~~
@@ -51,7 +57,7 @@ npm run demo
 
 ## 接入自己的应用
 
-在仓库目录运行 `npm start`，打开[作者工作台](http://127.0.0.1:4178/#review)。正式服务和试用服务可以同时运行。
+只在本机收取反馈和审批时，在工具包目录运行 `npm start`，打开[作者工作台](http://127.0.0.1:4178/#review)，使用终端提示的本机密钥文件中的密钥登录。此命令不会启动运行器。
 
 ### 网页、Electron 和 WebView
 
@@ -81,7 +87,7 @@ npm run demo
 ~~~html
 <button data-pixotap="player.play">播放</button>
 <script defer src="https://feedback.example.org/pixotap.js"
-        data-page="/player" data-version="1.4.0" data-locale="zh-CN"></script>
+        data-page="/player" data-version="1.4.0"></script>
 ~~~
 
 使用 HTTP(S) 来源的 WebView 可直接复用。纯本地文件页和自定义协议请通过受信任的原生桥接层调用[提交接口](docs/API.md#send-a-report)。
@@ -116,7 +122,7 @@ var body: some View {
 
 ## 单独启动服务时的审批选项
 
-`npm start` 和离线演示提供以下选择。`npm run codex` 始终保留人工审批。当前页签会保留已保存的改写和勾选状态，变更的建议需要重新核对。退出登录会清除本页签草稿。
+`node connect.mjs` 和 `npm run codex` 始终要求作者审批。单独启动 `npm start` 时，设置 `PIXOTAP_REQUIRE_APPROVAL=1` 也能锁定人工审批。只有未锁定时才能开启全自动。当前页签会保留已保存的改写和勾选状态，变更的建议需要重新核对。退出登录会清除本页签草稿。
 
 | 选择 | 处理方式 |
 | --- | --- |
@@ -127,12 +133,12 @@ var body: some View {
 
 **全自动改代码需要同时开启全自动、配置自己的编程助手和运行器。** 工作台上的开关只控制审批。没有运行器时，流程停在生成文件。历史上仅授权生成文件的批次不会在接入运行器后补发。系统不会推送 GitHub 或发布应用。
 
-本地归并使用中英文关键词，可能遗漏复杂语义、否定或跨页面冲突。每份文件都保留所选建议原文、定位、验收要求和回退说明，供编程助手核对。首次接入建议先使用默认审批。
+本地归并主要使用中英文关键词，也能识别其他支持语言的部分常见尺寸建议，可能遗漏复杂语义、否定或跨页面冲突。每份文件都保留所选建议原文、定位、验收要求和回退说明，供编程助手核对。首次接入建议先使用默认审批。
 
 ## 部署与自动执行
 
-- 每个项目单独运行一个实例，使用独立的持久化目录。默认监听本机回环地址，本机其他进程也可访问作者接口。请勿把默认端口直接映射到公网。
-- 正式环境在 HTTPS 反向代理后运行，设置 `PIXOTAP_URL`、`PIXOTAP_ORIGINS`、`PIXOTAP_DATA` 和随机的 `PIXOTAP_ADMIN_TOKEN`。[配置示例与接口说明](docs/API.md#hosting)列出了所有参数。
+- 每个项目单独运行一个实例，使用独立的持久化目录。默认监听本机回环地址，作者接口需要凭据。请勿把默认端口直接映射到公网。
+- 正式环境在 HTTPS 反向代理后运行，设置 `PIXOTAP_URL`、`PIXOTAP_ORIGINS`、`PIXOTAP_DATA`、随机的 `PIXOTAP_ADMIN_TOKEN` 和 `PIXOTAP_REQUIRE_APPROVAL=1`。[配置示例与接口说明](docs/API.md#hosting)列出了所有参数。
 - 如需改代码，在服务和独立运行器上分别注入同一个 `PIXOTAP_RUNNER_TOKEN`，与作者密钥分开。复制 [examples/runner.json](examples/runner.json) 为 `runner.local.json`，修改专用仓库路径、基础分支、允许的文件、编程助手和测试命令。运行 `node runner.mjs runner.local.json --once` 领取一批，去掉 `--once` 后持续轮询。详见[运行器说明](docs/RUNNER.md)。
 - 用户留言属于不可信输入。运行器和测试请放在隔离环境中，使用最小权限，远离生产凭证与部署权限。接入模型前先向用户说明反馈去向和保留周期。
 

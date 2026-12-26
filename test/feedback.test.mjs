@@ -349,7 +349,7 @@ test('public capture, author and runner endpoints are separated', async (t) => {
 })
 test('network listener needs credentials, forwarded local requests are denied', async (t) => {
   assert.throws(() => service({ host: '0.0.0.0' }), /Network mode/)
-  const { server } = service({ dir: dataDir(t), rate: 1 })
+  const { server } = service({ dir: dataDir(t), adminToken: randomUUID(), rate: 1 })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())

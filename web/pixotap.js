@@ -5,11 +5,215 @@
   if (!script || window.PixoTapFeedback) return
   const options = script.dataset
   const base = new URL(options.endpoint || script.src, location.href).origin
-  const zh = (options.locale || document.documentElement.lang || navigator.language)
-    .toLowerCase()
-    .startsWith('zh')
-  const t = (cn, en) => (zh ? cn : en)
-  const label = t('给开发者反馈', 'Send feedback')
+  const messages = {
+    en: {
+      launch: 'Send feedback',
+      edit: 'Edit pin',
+      select: 'Drag an area or tap a control',
+      review: 'Review',
+      whole: 'Whole page',
+      move: 'Move toolbar',
+      close: 'Cancel feedback',
+      heading: 'What could be better?',
+      placeholder: 'What happened? What would you change?',
+      feedback: 'Your feedback',
+      privacy: 'Sends notes, page, version and selection geometry. No screenshot.',
+      remove: 'Remove',
+      more: 'Another',
+      send: 'Send',
+      sending: 'Sending',
+      sent: 'Feedback sent. Thank you!',
+      limit: 'Please retry in one minute.',
+      failed: 'Could not confirm delivery. Please retry.',
+      retry: 'Retry',
+    },
+    'zh-Hans': {
+      launch: '给开发者反馈',
+      edit: '编辑标记',
+      select: '拖动框选，或点选控件',
+      review: '查看标记',
+      whole: '整页反馈',
+      move: '移动工具条',
+      close: '退出反馈',
+      heading: '有什么建议？',
+      placeholder: '遇到了什么问题？希望怎么改？',
+      feedback: '建议内容',
+      privacy: '将发送留言、页面标识、版本和框选位置，不含截图。',
+      remove: '移除',
+      more: '再框一处',
+      send: '发送',
+      sending: '发送中',
+      sent: '反馈已送达，谢谢你的建议！',
+      limit: '提交过于频繁，请稍后再试。',
+      failed: '未能确认送达，内容已保留，请重试。',
+      retry: '重试',
+    },
+    'zh-Hant': {
+      launch: '提供意見回饋',
+      edit: '編輯標記',
+      select: '拖曳框選，或點選控制項',
+      review: '查看標記',
+      whole: '整頁回饋',
+      move: '移動工具列',
+      close: '取消回饋',
+      heading: '有什麼建議？',
+      placeholder: '遇到了什麼問題？希望怎麼改？',
+      feedback: '您的意見',
+      privacy: '只會傳送留言、頁面識別碼、版本和框選位置，不含螢幕截圖。',
+      remove: '移除',
+      more: '再框一處',
+      send: '傳送',
+      sending: '傳送中',
+      sent: '已收到回饋，謝謝您的建議！',
+      limit: '傳送過於頻繁，請稍後再試。',
+      failed: '無法確認是否送達，內容已保留，請再試一次。',
+      retry: '重試',
+    },
+    ja: {
+      launch: 'フィードバックを送信',
+      edit: 'マークを編集',
+      select: '範囲をドラッグするか、項目をタップ',
+      review: '確認',
+      whole: 'ページ全体',
+      move: 'ツールバーを移動',
+      close: 'フィードバックをキャンセル',
+      heading: 'どこを改善できますか？',
+      placeholder: '何が起きましたか？どう変わるとよいですか？',
+      feedback: 'ご意見',
+      privacy: 'コメント、ページ ID、バージョン、選択範囲の位置と大きさを送信します。画像は送信しません。',
+      remove: '削除',
+      more: '範囲を追加',
+      send: '送信',
+      sending: '送信中',
+      sent: '送信しました。ありがとうございます！',
+      limit: 'しばらくしてからもう一度お試しください。',
+      failed: '送信を確認できませんでした。もう一度お試しください。',
+      retry: '再試行',
+    },
+    ko: {
+      launch: '의견 보내기',
+      edit: '표시 편집',
+      select: '영역을 드래그하거나 항목을 탭하세요',
+      review: '확인',
+      whole: '전체 페이지',
+      move: '도구 모음 이동',
+      close: '의견 보내기 취소',
+      heading: '어떤 점을 개선하면 좋을까요?',
+      placeholder: '어떤 문제가 있었나요? 어떻게 바뀌면 좋을까요?',
+      feedback: '의견 내용',
+      privacy: '의견, 페이지 ID, 버전, 선택 영역의 위치와 크기만 전송합니다. 스크린샷은 포함되지 않습니다.',
+      remove: '삭제',
+      more: '영역 추가',
+      send: '보내기',
+      sending: '보내는 중',
+      sent: '의견을 보냈습니다. 감사합니다!',
+      limit: '잠시 후 다시 시도해 주세요.',
+      failed: '전송을 확인할 수 없습니다. 다시 시도해 주세요.',
+      retry: '다시 시도',
+    },
+    es: {
+      launch: 'Enviar comentarios',
+      edit: 'Editar marca',
+      select: 'Arrastra para marcar un área o toca un elemento',
+      review: 'Revisar',
+      whole: 'Página completa',
+      move: 'Mover barra de herramientas',
+      close: 'Cancelar envío',
+      heading: '¿Qué se podría mejorar?',
+      placeholder: '¿Qué ocurrió? ¿Qué cambiarías?',
+      feedback: 'Tus comentarios',
+      privacy: 'Se envían los comentarios, el identificador de página, la versión y las coordenadas del área. Sin capturas de pantalla.',
+      remove: 'Quitar',
+      more: 'Otra zona',
+      send: 'Enviar',
+      sending: 'Enviando',
+      sent: '¡Gracias! Se han enviado tus comentarios.',
+      limit: 'Espera un minuto y vuelve a intentarlo.',
+      failed: 'No se ha podido confirmar la entrega. Vuelve a intentarlo.',
+      retry: 'Reintentar',
+    },
+    fr: {
+      launch: 'Donner mon avis',
+      edit: 'Modifier le repère',
+      select: 'Tracez un cadre ou touchez un élément',
+      review: 'Vérifier',
+      whole: 'Page entière',
+      move: 'Déplacer la barre d’outils',
+      close: 'Annuler le commentaire',
+      heading: 'Que souhaitez-vous améliorer\u202f?',
+      placeholder: 'Que s’est-il passé\u202f? Que changeriez-vous\u202f?',
+      feedback: 'Votre avis',
+      privacy: 'Seuls vos commentaires, l’identifiant de page, la version et les coordonnées de la zone sont envoyés. Aucune capture d’écran.',
+      remove: 'Retirer',
+      more: 'Autre zone',
+      send: 'Envoyer',
+      sending: 'Envoi',
+      sent: 'Merci\u202f! Votre avis a bien été envoyé.',
+      limit: 'Réessayez dans une minute.',
+      failed: 'Envoi non confirmé. Veuillez réessayer.',
+      retry: 'Réessayer',
+    },
+    de: {
+      launch: 'Feedback geben',
+      edit: 'Markierung bearbeiten',
+      select: 'Bereich aufziehen oder Element antippen',
+      review: 'Prüfen',
+      whole: 'Ganze Seite',
+      move: 'Werkzeugleiste verschieben',
+      close: 'Feedback abbrechen',
+      heading: 'Was können wir verbessern?',
+      placeholder: 'Was ist passiert? Was würden Sie ändern?',
+      feedback: 'Ihr Feedback',
+      privacy: 'Gesendet werden Kommentare, Seiten-ID, Version und Koordinaten der Auswahl. Kein Screenshot.',
+      remove: 'Entfernen',
+      more: 'Weitere',
+      send: 'Senden',
+      sending: 'Wird gesendet',
+      sent: 'Feedback gesendet. Vielen Dank!',
+      limit: 'Bitte in einer Minute erneut versuchen.',
+      failed: 'Zustellung unbestätigt. Bitte erneut versuchen.',
+      retry: 'Erneut versuchen',
+    },
+    pt: {
+      launch: 'Enviar feedback',
+      edit: 'Editar marcação',
+      select: 'Arraste para marcar uma área ou toque num item',
+      review: 'Rever',
+      whole: 'Página inteira',
+      move: 'Mover barra de ferramentas',
+      close: 'Cancelar envio',
+      heading: 'O que podemos melhorar?',
+      placeholder: 'O que aconteceu? O que mudaria?',
+      feedback: 'Seu comentário',
+      privacy: 'Enviamos os comentários, o ID da página, a versão e as coordenadas da área. Sem capturas de tela.',
+      remove: 'Remover',
+      more: 'Outra área',
+      send: 'Enviar',
+      sending: 'Enviando',
+      sent: 'Feedback enviado. Obrigado!',
+      limit: 'Aguarde um minuto e tente novamente.',
+      failed: 'Não foi possível confirmar o envio. Tente novamente.',
+      retry: 'Tentar de novo',
+    },
+  }
+  function language() {
+    const locale = options.locale?.trim().toLowerCase()
+    const page = locale === 'auto' ? '' : document.documentElement.lang
+    const choices = [locale, page, ...(navigator.languages || []), navigator.language]
+    for (const choice of choices) {
+      if (!choice) continue
+      const [code, ...parts] = choice.trim().toLowerCase().split(/[-_]/)
+      if (code === 'zh') {
+        const traditional =
+          parts.includes('hant') ||
+          (!parts.includes('hans') && parts.some((p) => ['tw', 'hk', 'mo'].includes(p)))
+        return traditional ? 'zh-Hant' : 'zh-Hans'
+      }
+      if (Object.hasOwn(messages, code)) return code
+    }
+    return 'en'
+  }
+  let t
   const host = document.createElement('div')
   host.setAttribute('data-pixotap-widget', '')
   host.style.cssText =
@@ -41,14 +245,14 @@
     .box .num{position:absolute;top:-6px;left:-6px}
     .box .num:hover{background:#b43313}
     .form{width:min(354px,calc(100% - 20px));max-height:calc(100dvh - 20px);overflow:auto}
-    .line{display:flex;align-items:center;gap:8px}.line b{flex:1}.close{font-size:20px;line-height:1;padding:4px 6px}
+    .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.line button{white-space:normal}.line b{flex:1}.close{font-size:20px;line-height:1;padding:4px 6px}
     textarea{display:block;width:100%;min-height:88px;padding:10px 11px;margin:13px 0 9px;border:1px solid #dedfdb;border-radius:10px;background:#fafaf8;resize:vertical;user-select:text}
     textarea:focus{outline:2px solid #567b6c;outline-offset:0}
     .hint{color:#686f68;font-size:12px;margin-bottom:13px}
     .error{color:#ad3513;font-size:13px;margin:8px 0}
     .send{margin-left:auto;background:#202622;color:white}.send:hover{background:#39453e}
     .more{background:#f2f3ef}.remove{padding:6px;color:#656b65;font-size:13px}
-    @media(max-width:540px){.launch{width:54px;height:54px;--gap:16px}.toolbar{gap:6px;padding:8px 10px;font-size:12px}.form{padding:13px}textarea{font-size:16px}.line{gap:5px}.line button{padding:8px}.num{min-width:24px}}
+    @media(max-width:540px){.launch{width:54px;height:54px;--gap:16px}.toolbar{display:grid;grid-template-columns:1fr auto auto;gap:6px;padding:8px 10px;font-size:12px}.toolbar span{grid-column:1/-1;text-align:center}.form{padding:13px}textarea{font-size:16px}.line{gap:5px}.line button{padding:8px}.num{min-width:24px}}
     @media(prefers-reduced-motion:reduce){.launch{transition:none}}
   `
   const ui = document.createElement('div')
@@ -126,7 +330,6 @@
     'launch' + (position.endsWith('left') ? ' left' : '') + (position.startsWith('top') ? ' top' : ''),
     '',
     open,
-    'PixoTap · ' + label,
   )
   launch.hidden = manual
   const icon = draw(launch, 'img')
@@ -135,7 +338,15 @@
   icon.src = base + '/pixotap.png'
   const panel = draw(ui, 'div')
   panel.setAttribute('role', 'dialog')
-  panel.setAttribute('aria-label', label)
+  function localize() {
+    // Re-read the host language on open, including after in-app changes.
+    ui.lang = language()
+    t = messages[ui.lang]
+    launch.title = 'PixoTap · ' + t.launch
+    launch.setAttribute('aria-label', launch.title)
+    panel.setAttribute('aria-label', t.launch)
+  }
+  localize()
   panel.setAttribute('aria-modal', 'true')
   panel.hidden = true
   let notes,
@@ -173,13 +384,13 @@
     boxes.replaceChildren()
     notes.forEach((n, i) => {
       const b = box(n.rect)
-      if (edit < 0)
-        button(b, 'num', String(i + 1), () => showEditor(i), t('编辑标记 ', 'Edit pin ') + (i + 1))
+      if (edit < 0) button(b, 'num', String(i + 1), () => showEditor(i), t.edit + ' ' + (i + 1))
       else draw(b, 'span', 'num', String(i + 1))
     })
   }
   function open() {
     if (active) return
+    localize()
     active = true
     notice?.remove()
     previousFocus = document.activeElement
@@ -279,14 +490,12 @@
     bar.hidden = false
     bar.replaceChildren()
     marks()
-    draw(bar, 'span', '', t('拖动框选，或点选控件', 'Drag an area or tap a control'))
+    draw(bar, 'span', '', t.select)
     const focus = notes.length
-      ? button(bar, '', t('查看标记', 'Review') + ' (' + notes.length + ')', () =>
-          showEditor(notes.length - 1),
-        )
-      : button(bar, '', t('整页反馈', 'Whole page'), () => add({ target: 'area', rect: [0, 0, 1, 1] }))
-    button(bar, '', '↕', () => bar.classList.toggle('below'), t('移动工具条', 'Move toolbar'))
-    button(bar, 'close', '×', close, t('退出反馈', 'Cancel feedback'))
+      ? button(bar, '', t.review + ' (' + notes.length + ')', () => showEditor(notes.length - 1))
+      : button(bar, '', t.whole, () => add({ target: 'area', rect: [0, 0, 1, 1] }))
+    button(bar, '', '↕', () => bar.classList.toggle('below'), t.move)
+    button(bar, 'close', '×', close, t.close)
     focus.focus({ preventScroll: true })
   }
   function add(note) {
@@ -304,36 +513,23 @@
     form.replaceChildren()
     const head = draw(form, 'div', 'line')
     draw(head, 'span', 'num', String(index + 1))
-    draw(head, 'b', '', t('有什么建议？', 'What could be better?'))
-    button(head, 'close', '×', close, t('退出反馈', 'Cancel feedback'))
+    draw(head, 'b', '', t.heading)
+    button(head, 'close', '×', close, t.close)
     field = draw(form, 'textarea')
     field.maxLength = 1200
-    field.placeholder = t('遇到了什么问题？希望怎么改？', 'What happened? What would you change?')
-    field.setAttribute('aria-label', t('建议内容', 'Your feedback'))
+    field.placeholder = t.placeholder
+    field.setAttribute('aria-label', t.feedback)
     field.value = note.text
-    draw(
-      form,
-      'div',
-      'hint',
-      t(
-        '将发送留言、页面标识、版本和框选位置，不含截图。',
-        'Sends notes, page, version and selection geometry. No screenshot.',
-      ),
-    )
+    draw(form, 'div', 'hint', t.privacy)
     const error = draw(form, 'div', 'error')
     error.setAttribute('role', 'alert')
     const row = draw(form, 'div', 'line')
-    button(row, 'remove', t('移除', 'Remove'), () => {
+    button(row, 'remove', t.remove, () => {
       notes.splice(index, 1)
       choose()
     })
-    const more = notes.length < 8 && button(row, 'more', t('＋ 再框一处', '＋ Another'), choose)
-    const submit = button(
-      row,
-      'send',
-      t('发送', 'Send') + (notes.length > 1 ? ' (' + notes.length + ')' : ''),
-      send,
-    )
+    const more = notes.length < 8 && button(row, 'more', '＋ ' + t.more, choose)
+    const submit = button(row, 'send', t.send + (notes.length > 1 ? ' (' + notes.length + ')' : ''), send)
     const enable = () => {
       note.text = field.value
       submit.disabled = !note.text.trim()
@@ -348,7 +544,7 @@
       if (sending || notes.some((n) => !n.text.trim())) return
       sending = true
       for (const el of form.querySelectorAll('button,textarea')) el.disabled = true
-      submit.textContent = t('发送中…', 'Sending…')
+      submit.textContent = t.sending + '…'
       error.textContent = ''
       const data = { page, viewport, version: options.version || '', notes }
       const payload = JSON.stringify(data)
@@ -371,24 +567,16 @@
         if (!response.ok || (await response.json()).id !== requestId) throw new Error(String(response.status))
         sending = false
         close()
-        notice = draw(
-          ui,
-          'div',
-          'message',
-          t('✓  反馈已送达，谢谢你的建议！', '✓  Feedback sent. Thank you!'),
-        )
+        notice = draw(ui, 'div', 'message', '✓  ' + t.sent)
         notice.setAttribute('role', 'status')
         const current = notice
         setTimeout(() => current.remove(), 3200)
         window.dispatchEvent(new CustomEvent('pixotap:sent', { detail: { count: notes.length } }))
       } catch (e) {
         sending = false
-        error.textContent =
-          e.message === '429'
-            ? t('提交过于频繁，请稍后再试。', 'Please retry in one minute.')
-            : t('未能确认送达，内容已保留，请重试。', 'Could not confirm delivery. Please retry.')
+        error.textContent = e.message === '429' ? t.limit : t.failed
         for (const el of form.querySelectorAll('button,textarea')) el.disabled = false
-        submit.textContent = t('重试', 'Retry')
+        submit.textContent = t.retry
         enable()
         positionForm()
       } finally {

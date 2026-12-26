@@ -3,6 +3,197 @@
 import Foundation
 import SwiftUI
 
+// Keep translations in this source file so the adapter works without a resource bundle.
+private struct PixoStrings {
+    let launch, sent, select, resize, backToEditor, cancel, editLast, failed: String
+    let sending, send, heading, back, placeholder, privacy, length, redraw, more: String
+
+    static func localized(_ locale: Locale) -> Self {
+        switch locale.language.languageCode?.identifier {
+        case "zh" where locale.language.script?.identifier == "Hant":
+            return Self(
+                launch: "提供意見回饋",
+                sent: "回饋已送達",
+                select: "拖曳框選或點選控制項",
+                resize: "視窗大小已變更，還原後可繼續框選。",
+                backToEditor: "返回編輯",
+                cancel: "取消",
+                editLast: "編輯上一則",
+                failed: "無法確認是否送達，請再試一次。",
+                sending: "傳送中",
+                send: "傳送",
+                heading: "有什麼建議？",
+                back: "返回",
+                placeholder: "希望怎麼改？",
+                privacy: "只會傳送留言、頁面識別碼、版本和框選位置，不含螢幕截圖。",
+                length: "最多 1200 個字元。",
+                redraw: "重選",
+                more: "再框一處"
+            )
+        case "zh":
+            return Self(
+                launch: "提交反馈",
+                sent: "反馈已送达",
+                select: "拖动框选或点选控件",
+                resize: "窗口尺寸已变，恢复原尺寸后可继续框选。",
+                backToEditor: "返回编辑",
+                cancel: "取消",
+                editLast: "修改上一条",
+                failed: "送达未确认，请重试。",
+                sending: "发送中",
+                send: "发送",
+                heading: "有什么建议？",
+                back: "返回",
+                placeholder: "希望怎么改？",
+                privacy: "只发送留言、页面标识、版本和框选位置，不含截图。",
+                length: "最多 1200 个字符。",
+                redraw: "重选",
+                more: "再框一处"
+            )
+        case "ja":
+            return Self(
+                launch: "フィードバックを送信",
+                sent: "送信しました",
+                select: "範囲をドラッグするか、項目をタップ",
+                resize: "別の範囲を選択するにはウインドウを元のサイズに戻してください。",
+                backToEditor: "編集に戻る",
+                cancel: "キャンセル",
+                editLast: "直前の項目を編集",
+                failed: "送信を確認できませんでした。もう一度お試しください。",
+                sending: "送信中",
+                send: "送信",
+                heading: "どこを改善できますか？",
+                back: "戻る",
+                placeholder: "ご意見をお聞かせください",
+                privacy: "コメント、ページ ID、バージョン、選択範囲の位置と大きさを送信します。画像は送信しません。",
+                length: "1200 文字以内で入力してください。",
+                redraw: "選び直す",
+                more: "範囲を追加"
+            )
+        case "ko":
+            return Self(
+                launch: "의견 보내기",
+                sent: "의견을 보냈습니다",
+                select: "영역을 드래그하거나 항목을 탭하세요",
+                resize: "다른 영역을 표시하려면 창을 원래 크기로 되돌리세요.",
+                backToEditor: "편집으로 돌아가기",
+                cancel: "취소",
+                editLast: "이전 항목 편집",
+                failed: "전송을 확인할 수 없습니다. 다시 시도해 주세요.",
+                sending: "보내는 중",
+                send: "보내기",
+                heading: "어떤 점을 개선하면 좋을까요?",
+                back: "뒤로",
+                placeholder: "의견을 입력하세요",
+                privacy: "의견, 페이지 ID, 버전, 선택 영역의 위치와 크기만 전송합니다. 스크린샷은 포함되지 않습니다.",
+                length: "1200자 이내로 입력하세요.",
+                redraw: "다시 선택",
+                more: "영역 추가"
+            )
+        case "es":
+            return Self(
+                launch: "Enviar comentarios",
+                sent: "Comentarios enviados",
+                select: "Arrastra para marcar un área o toca un elemento",
+                resize: "Restaura el tamaño original de la ventana para marcar otra zona.",
+                backToEditor: "Volver al editor",
+                cancel: "Cancelar",
+                editLast: "Editar anterior",
+                failed: "No se ha podido confirmar la entrega. Vuelve a intentarlo.",
+                sending: "Enviando",
+                send: "Enviar",
+                heading: "¿Qué se podría mejorar?",
+                back: "Volver",
+                placeholder: "Describe tu sugerencia",
+                privacy: "Se envían los comentarios, el identificador de página, la versión y las coordenadas del área. Sin capturas de pantalla.",
+                length: "Máximo de 1200 caracteres.",
+                redraw: "Reseleccionar",
+                more: "Otra zona"
+            )
+        case "fr":
+            return Self(
+                launch: "Donner mon avis",
+                sent: "Avis envoyé",
+                select: "Tracez un cadre ou touchez un élément",
+                resize: "Rétablissez la taille initiale de la fenêtre pour marquer une autre zone.",
+                backToEditor: "Retour à l’éditeur",
+                cancel: "Annuler",
+                editLast: "Modifier le dernier",
+                failed: "Envoi non confirmé. Veuillez réessayer.",
+                sending: "Envoi",
+                send: "Envoyer",
+                heading: "Que souhaitez-vous améliorer ?",
+                back: "Retour",
+                placeholder: "Décrivez votre suggestion",
+                privacy: "Seuls vos commentaires, l’identifiant de page, la version et les coordonnées de la zone sont envoyés. Aucune capture d’écran.",
+                length: "1 200 caractères maximum.",
+                redraw: "Resélectionner",
+                more: "Autre zone"
+            )
+        case "de":
+            return Self(
+                launch: "Feedback geben",
+                sent: "Feedback gesendet",
+                select: "Bereich aufziehen oder Element antippen",
+                resize: "Zum Markieren eines weiteren Bereichs die ursprüngliche Fenstergröße wiederherstellen.",
+                backToEditor: "Zurück zum Editor",
+                cancel: "Abbrechen",
+                editLast: "Letzte ändern",
+                failed: "Zustellung unbestätigt. Bitte erneut versuchen.",
+                sending: "Wird gesendet",
+                send: "Senden",
+                heading: "Was können wir verbessern?",
+                back: "Zurück",
+                placeholder: "Ihr Vorschlag",
+                privacy: "Gesendet werden Kommentare, Seiten-ID, Version und Koordinaten der Auswahl. Kein Screenshot.",
+                length: "Höchstens 1200 Zeichen.",
+                redraw: "Neu wählen",
+                more: "Weitere"
+            )
+        case "pt":
+            return Self(
+                launch: "Enviar feedback",
+                sent: "Feedback enviado",
+                select: "Arraste para marcar uma área ou toque num item",
+                resize: "Restaure o tamanho original da janela para marcar outra área.",
+                backToEditor: "Voltar ao editor",
+                cancel: "Cancelar",
+                editLast: "Editar anterior",
+                failed: "Não foi possível confirmar o envio. Tente novamente.",
+                sending: "Enviando",
+                send: "Enviar",
+                heading: "O que podemos melhorar?",
+                back: "Voltar",
+                placeholder: "Descreva a sua sugestão",
+                privacy: "Enviamos os comentários, o ID da página, a versão e as coordenadas da área. Sem capturas de tela.",
+                length: "Máximo de 1200 caracteres.",
+                redraw: "Remarcar",
+                more: "Outra área"
+            )
+        default:
+            return Self(
+                launch: "Give feedback",
+                sent: "Feedback sent",
+                select: "Drag or tap a control",
+                resize: "Restore the original window size to mark another area.",
+                backToEditor: "Back to editor",
+                cancel: "Cancel",
+                editLast: "Edit last",
+                failed: "Could not confirm delivery. Please retry.",
+                sending: "Sending",
+                send: "Send",
+                heading: "What could be better?",
+                back: "Back",
+                placeholder: "Describe your suggestion",
+                privacy: "Sends notes, page, version and geometry. No screenshot.",
+                length: "Limit your message to 1200 characters.",
+                redraw: "Redraw",
+                more: "Another"
+            )
+        }
+    }
+}
+
 private struct PixoTargets: PreferenceKey {
     static var defaultValue: [String: Anchor<CGRect>] { [:] }
     static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
@@ -51,7 +242,7 @@ public struct PixoTapFeedbackButton: View {
                 .frame(width: size, height: size)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel("PixoTap · " + (locale.language.languageCode?.identifier == "zh" ? "提交反馈" : "Give feedback"))
+        .accessibilityLabel("PixoTap · " + PixoStrings.localized(locale).launch)
         .disabled(isPresented)
     }
 }
@@ -150,9 +341,7 @@ private struct PixoLayer: View {
     @State private var failure = false
     @GestureState private var dragging: CGRect?
 
-    private func t(_ zh: String, _ en: String) -> String {
-        locale.language.languageCode?.identifier == "zh" ? zh : en
-    }
+    private var t: PixoStrings { .localized(locale) }
     private var presented: Binding<Bool> { presentation ?? $localPresentation }
     private var choosing: Bool {
         !sending && (draft.selection == nil || draft.redrawing) && draft.canSelect(in: size)
@@ -193,7 +382,7 @@ private struct PixoLayer: View {
             } else {
                 HStack {
                     if sent {
-                        Text(t("反馈已送达", "Feedback sent"))
+                        Text(t.sent)
                             .padding(10)
                             .background(.regularMaterial, in: Capsule())
                     }
@@ -222,20 +411,20 @@ private struct PixoLayer: View {
     private var selectionBar: some View {
         VStack(spacing: 8) {
             if draft.canSelect(in: size) {
-                Text(t("拖动框选或点选控件", "Drag or tap a control"))
+                Text(t.select)
                     .font(.subheadline)
             } else {
-                Text(t("窗口尺寸已变，恢复原尺寸后可继续框选。", "Restore the original window size to mark another area."))
+                Text(t.resize)
                     .font(.subheadline)
             }
             deliveryError
-            HStack {
+            actionRow {
                 if draft.redrawing {
-                    Button(t("返回编辑", "Back to editor")) { draft.redrawing = false }
+                    Button(t.backToEditor) { draft.redrawing = false }
                 } else {
-                    Button(t("取消", "Cancel")) { reset() }
+                    Button(t.cancel) { reset() }
                     if !draft.notes.isEmpty {
-                        Button(t("修改上一条", "Edit last")) { draft.editLast() }
+                        Button(t.editLast) { draft.editLast() }
                         sendButton
                     }
                 }
@@ -248,16 +437,24 @@ private struct PixoLayer: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
+    // Stack actions on narrow screens so longer translations fit.
+    private func actionRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { content() }.fixedSize(horizontal: true, vertical: false)
+            VStack { content() }
+        }
+    }
+
     @ViewBuilder private var deliveryError: some View {
         if failure {
-            Text(t("送达未确认，请重试。", "Could not confirm delivery. Please retry."))
+            Text(t.failed)
                 .font(.caption).foregroundStyle(.red)
         }
     }
 
     private var sendButton: some View {
         let count = draft.notes.count + (draft.selection == nil ? 0 : 1)
-        return Button(sending ? t("发送中", "Sending") : t("发送", "Send") + " (\(count))") {
+        return Button(sending ? t.sending : t.send + " (\(count))") {
             guard !sending, let report = draft.report(page: page, version: version) else { return }
             failure = false
             sending = true
@@ -270,30 +467,29 @@ private struct PixoLayer: View {
     private var composer: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(t("有什么建议？", "What could be better?")).font(.headline)
+                Text(t.heading).font(.headline)
                 Spacer()
                 if !draft.notes.isEmpty && draft.text.isEmpty {
-                    Button(t("返回", "Back")) { draft.selection = nil; failure = false }
+                    Button(t.back) { draft.selection = nil; failure = false }
                 } else {
-                    Button(t("取消", "Cancel")) { reset() }
+                    Button(t.cancel) { reset() }
                 }
             }
-            TextField(t("希望怎么改？", "Describe your suggestion"), text: $draft.message, axis: .vertical)
+            TextField(t.placeholder, text: $draft.message, axis: .vertical)
                 .textFieldStyle(.roundedBorder)
                 .lineLimit(2...4)
                 .onChange(of: draft.message) { _, _ in failure = false }
-            Text(t("只发送留言、页面标识、版本和框选位置，不含截图。", "Sends notes, page, version and geometry. No screenshot."))
+            Text(t.privacy)
                 .font(.caption)
             deliveryError
             if draft.text.utf16.count > 1200 {
-                Text(t("最多 1200 个字符。", "Limit your message to 1200 characters."))
+                Text(t.length)
                     .font(.caption).foregroundStyle(.red)
             }
-            HStack {
-                Button(t("重选", "Redraw")) { draft.redrawing = true; failure = false }
-                Spacer()
+            actionRow {
+                Button(t.redraw) { draft.redrawing = true; failure = false }
                 if draft.notes.count < 7 {
-                    Button(t("再框一处", "Another")) {
+                    Button(t.more) {
                         draft.another()
                         failure = false
                     }

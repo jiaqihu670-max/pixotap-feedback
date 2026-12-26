@@ -43,7 +43,8 @@ test('local Codex service rejects automation, waits for author, tests and persis
   const initial = git('rev-parse', 'HEAD')
   assert.equal(git('remote'), '')
   const runnerToken = randomUUID()
-  const { server, store } = service({ dir, runnerToken, codex })
+  const adminToken = randomUUID()
+  const { server, store } = service({ dir, adminToken, runnerToken, codex })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
@@ -51,7 +52,11 @@ test('local Codex service rejects automation, waits for author, tests and persis
   const call = (path, body) =>
     fetch(config.service + '/api/' + path, {
       method: 'POST',
-      headers: { 'X-PixoTap': 'author', 'Content-Type': 'application/json' },
+      headers: {
+        authorization: 'Bearer ' + adminToken,
+        'X-PixoTap': 'author',
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify(body),
     })
   assert.equal((await call('admin/mode', { automatic: true, confirm: 'auto', runner: true })).status, 409)

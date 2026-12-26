@@ -2,9 +2,13 @@
 
 ## Setup from the AI prompt
 
-Use the **AI 接入** option on the installation page to copy the prompt. The agent can read [the setup instructions](CONNECT.md), obtain the same version from the running server and run `node connect.mjs` in the separate kit directory. It selects an unused loopback port, saves settings per project under `.codex-local/connections`, creates a dedicated local Git worktree, and starts the dashboard and worker together. A static HTML entry can be connected automatically. Other frameworks need the appropriate component in the target project. Only use trusted local configuration and test commands.
+Start with the [walkthrough](https://jiaqihu670-max.github.io/pixotap-feedback/), then [copy the AI prompt](https://jiaqihu670-max.github.io/pixotap-feedback/#install) or [set it up yourself](https://jiaqihu670-max.github.io/pixotap-feedback/#install/manual). The coding assistant fetches the tagged kit from GitHub, reads [the integration guide](CONNECT.md) and runs `node connect.mjs` in the separate kit directory for a local project. The launcher selects an unused loopback port, saves settings per project under `.codex-local/connections`, creates a dedicated local Git worktree and starts the dashboard and worker together. A static HTML entry can be connected automatically. Other frameworks need the appropriate component in the target project. Only use trusted local configuration and test commands.
 
-Only the author installs the service and worker. App users get the feedback icon, never the dashboard link. The current source keeps a private author.key next to each connection's project.json, outside the target app. With this version, use `node connect.mjs --repo "/path/to/app" --open` on the author's Mac or Linux machine. The browser redeems a one-time ticket within 60 seconds and stores a session for that tab for up to eight hours. Signing out revokes the session. Do not share the temporary link. If upgrading from v0.3.0, stop the old worker with the old launcher before replacing the kit. Keep the existing connection directory private. The original demo player is for local testing only.
+Only the author installs the service and worker. App users get the feedback icon and can send comments without signing in. Never embed a dashboard link or any private configuration in an app.
+
+**Open a connected project.** From the original kit directory on the author's Mac or Linux desktop with `xdg-open`, run `node connect.mjs --repo "/path/to/app" --open`. The browser redeems a single-use ticket within 60 seconds and keeps a session for that tab for up to eight hours. Signing out revokes the session. If launching a browser is unavailable, open the plain dashboard address and enter the key privately. The launcher's `authorKeyFile` field identifies the private file next to that project's `project.json`. Keep the key and sign-in link out of messages, logs, screenshots and code.
+
+**Upgrade from v0.3.0.** Finish any approved jobs. In the old kit, run `node connect.mjs --repo "/path/to/app" --stop` for each connected project. Back up the stopped kit privately. Update the public code to v0.4.0 in place, preserving `.codex-local/`, all project paths and any private configuration. Reopen each connection with `--open` where supported. Verify that an unauthenticated browser can submit a note and cannot access review data.
 
 Setup starts from the project's current Git commit. Keep the checked-out UI files clean. The installation step writes the widget to the specified host entry and to a separate setup branch. Each approved repair starts from that dedicated branch and produces a new local `pixotap/<id>` branch. Integrating the fix into the application, moving the worktree to a newer baseline and publishing are separate operations. The worker survives closing the chat but is not a system startup service. To restart or inspect a connection, run `node connect.mjs --repo /path/to/project` in its original kit directory. Add `--stop` to stop it.
 
@@ -12,9 +16,9 @@ To require approvals on an independently hosted server, set `PIXOTAP_REQUIRE_APP
 
 ## Local Codex launcher
 
-Run `codex login status` to check your [Codex CLI](https://developers.openai.com/codex/noninteractive/) session. Start `npm run codex` to try a local player. The launcher runs a loopback-only author dashboard on port 4178, the example on 4191 and one worker with an in-memory token. It enforces manual approval on the server. This mode uses `codex exec` with a writable workspace sandbox, temporary sessions, no web search or subagents and no user configuration overrides. Your account handles authentication and usage. Keep the terminal open. Do not forward these ports.
+Run `codex login status` to check your [Codex CLI](https://developers.openai.com/codex/noninteractive/) session. Start `npm run codex` to try a local player. **The bundled player is a local demo with no dashboard sign-in.** Never use it as a deployment template or forward its ports. The launcher runs a loopback-only author dashboard on port 4178, the example on 4191 and one worker with an in-memory token. It enforces manual approval on the server. This mode uses `codex exec` with a writable workspace sandbox, temporary sessions, no web search or subagents and no user configuration overrides. Your account handles authentication and usage. Keep the terminal open.
 
-For a real project, copy [examples/runner.json](../examples/runner.json) to `runner.local.json` and configure `repo`, `base`, `mode`, `files`, `test` and optionally `timeoutSeconds`. Start `npm run codex -- runner.local.json` from this repository. The launcher fixes the agent command and service address, ignores custom environment forwarding and does not start the sample player for a custom project. Use a dedicated, clean Git checkout and a test command that works in a fresh clone. Use the script or SwiftUI button in your own application to submit to the local service. A URL on a physical phone refers to the phone itself, so use the separate HTTPS service for remote users.
+For a real project, copy [examples/runner.json](../examples/runner.json) to `runner.local.json` and configure `repo`, `base`, `mode`, `files`, `test` and optionally `timeoutSeconds`. Start `npm run codex -- runner.local.json` from this repository. Sign in privately with the key from the file identified at startup. The launcher fixes the agent command and service address, ignores custom environment forwarding and does not start the sample player for a custom project. Use a dedicated, clean Git checkout and a test command that works in a fresh clone. Use the script or SwiftUI button in your own application to submit to the local service. A loopback URL on a physical phone refers to the phone itself, so use the separate HTTPS service for remote users.
 
 The player lives in `.codex-local/player/` and its feedback lives in `.codex-local/player-data/`. Other checkouts, file lists, tests or branch settings use separate inboxes under `.codex-local/`. A previously interrupted job is marked failed at startup. Check Git before manually retrying. Only approved jobs are eligible. The sample accepts edits to `app.css` and `player.js`, checks syntax, control anchors and local resources in a fresh clone, then advances its local preview. Add application-specific tests for your own project. No hosted deployment is provided.
 
@@ -27,10 +31,10 @@ For automated use, run the separate Node.js runner on a **dedicated, isolated de
 ## Setup
 
 1. Put the same randomly generated `PIXOTAP_RUNNER_TOKEN` (at least 32 characters) in the service and worker environments. Use a different `PIXOTAP_ADMIN_TOKEN` for the dashboard. Keep credentials out of your app and repository.
-2. Start or restart the service with `npm start`. Only tasks authorized with the runner interface enabled can be claimed. Existing file-only approvals remain file-only.
+2. Configure [your HTTPS origin, allowed app origins and persistent storage](API.md#hosting). Set `PIXOTAP_REQUIRE_APPROVAL=1` and start or restart the service with `npm start`. Only tasks approved while the runner interface is enabled can be claimed. Existing file-only approvals remain file-only.
 3. Copy [examples/runner.json](../examples/runner.json) to `runner.local.json`. Set the service origin, absolute path of a dedicated app checkout, its currently checked-out base branch and the exact tracked files that may change. This configuration belongs outside the app checkout.
 4. Replace the example agent and test commands with commands you have tested locally. The agent reads the entire task on standard input and edits files in the current directory. The test command must work in a clean clone and exit with code 0 only when validation passes. Both are argument arrays and run without shell expansion.
-5. Submit a test annotation and approve it in the dashboard. Run once and inspect the resulting local branch in the app repository.
+5. In an isolated test project, submit a test annotation and have the author approve it in the dashboard. Run once and inspect the resulting local branch in the app repository.
 
 ~~~sh
 node runner.mjs runner.local.json --once
@@ -47,7 +51,7 @@ To process jobs continuously, omit `--once`. The runner checks for new jobs ever
 | Runner, `"mode": "branch"` | Creates a local `pixotap/<batch-id>` branch for inspection. Each new task starts from the configured base. |
 | Runner, `"mode": "fast-forward"` | Also advances the checked-out local base branch to the tested commit if it is clean and unchanged. |
 
-For unattended local iteration, combine automatic batching and fast-forward mode. Use a dedicated integration branch and your own release process. Manually approved tasks can also run automatically once approved.
+With `PIXOTAP_REQUIRE_APPROVAL=1`, the service locks the dashboard to author review. Keep this lock for the setup described above. A connected worker starts automatically after each approval. Use a dedicated branch and your own release process.
 
 ## Trust boundaries
 
@@ -68,4 +72,4 @@ The runner passes a minimal set of operating system environment variables. You c
 
 运行器读取独立开发机上的配置。它把整份任务从标准输入交给你指定的编程助手。助手在临时仓库修改代码，运行器只取 `files` 里已有的普通文件，在另一个干净副本测试。测试命令必须能在全新副本中运行，并在失败时返回非零退出码。
 
-先用 `branch` 检查本地分支。确认测试可靠后，在专用开发副本中将 `mode` 改成 `fast-forward`，并在工作台打开「全自动」，才会持续更新本地基础分支。不要给运行环境生产凭证和发布权限。工作台的「重新排队」只应在确认旧进程已停止、旧任务尚未落地后使用。
+本机连接用 `node connect.mjs --repo "/path/to/app" --open` 在作者的桌面重新打开工作台。自行部署时，在收件服务设置 `PIXOTAP_REQUIRE_APPROVAL=1`，在开发机用 `node runner.mjs runner.local.json` 持续轮询。保留 `branch` 模式即可让助手在作者批准后自动修复、测试并创建本地分支。不要给运行环境生产凭证和发布权限。工作台的「重新排队」只应在确认旧进程已停止、旧任务尚未落地后使用。

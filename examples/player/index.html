@@ -60,13 +60,14 @@
       }
     </style>
     <script type="module" src="./start.js"></script>
-    <script defer src="http://127.0.0.1:4178/pixotap.js" data-position="manual" data-page="/player" data-version="0.2.0"></script>
+    <script defer src="http://127.0.0.1:4178/pixotap.js" data-position="manual" data-page="/player" data-version="0.4.0"></script>
   </head>
   <body>
     <header class="top">
       <div class="radio-bar">
         <h1>Forest Radio <span>PixoTap</span></h1>
-        <a href="http://127.0.0.1:4178/#review" target="_blank" rel="noopener noreferrer">作者工作台 ↗</a>
+        <!-- Demo only. Never put a dashboard link in a distributed app. -->
+        <a href="http://127.0.0.1:4178/#review" target="_blank" rel="noopener noreferrer">演示工作台 ↗</a>
         <button type="button" data-pixotap-trigger>
           <img src="http://127.0.0.1:4178/pixotap.png" width="36" height="36" alt="给开发者反馈">
         </button>
@@ -76,7 +77,7 @@
       <section class="stage" aria-label="音乐播放器">
         <div class="player"></div>
       </section>
-      <p class="instructions">点右上角图标，框选控件并写下建议。在作者工作台批准后，Codex 会修改这个本地播放器。处理完成后刷新本页查看变化。</p>
+      <p class="instructions">仅限本机演示。演示工作台免登录，请勿将此示例用于产品或公开部署。<br>点右上角图标框选留言。在演示工作台批准后，Codex 会修改这个本地播放器。处理完成后刷新查看。</p>
     </main>
   </body>
 </html>

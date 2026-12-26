@@ -7,30 +7,53 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { languages, promptFor } from '../docs/install.js'
+import { translations } from '../web/author-languages.js'
 import { service } from '../server.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined, headless: true })
 const root = mkdtempSync(join(tmpdir(), 'pixotap-review-'))
+const fixtureKey = randomUUID()
+let seedAuthor
 const errors = [],
   payloads = []
 let instance,
   page,
   port = 0
 
+async function closeFixture() {
+  if (!instance) return
+  const { server } = instance
+  await new Promise((resolve) => {
+    server.close(resolve)
+    // Chrome can leave a speculative connection open across restarts.
+    server.closeAllConnections()
+  })
+}
+
 // Reuse the ephemeral port and database to keep confirmation dialogs open across restarts.
-async function restart({ runner = false, demo = false, adminToken, codex, requireApproval = false } = {}) {
-  if (instance) await new Promise((resolve) => instance.server.close(resolve))
+async function restart({
+  runner = false,
+  demo = false,
+  adminToken,
+  codex,
+  requireApproval = false,
+  dataDir,
+} = {}) {
+  await closeFixture()
+  seedAuthor = !demo && !adminToken
   instance = service({
     dir: join(
       root,
-      codex && adminToken ? 'protected' : codex ? 'agent' : demo ? 'demo' : adminToken ? 'auth' : 'real',
+      dataDir ??
+        (codex && adminToken ? 'protected' : codex ? 'agent' : demo ? 'demo' : adminToken ? 'auth' : 'real'),
     ),
     demo,
     codex,
     requireApproval,
     runnerToken: runner ? randomUUID() : undefined,
-    adminToken,
+    adminToken: seedAuthor ? fixtureKey : adminToken,
   })
   instance.server.listen(port, '127.0.0.1')
   await once(instance.server, 'listening')
@@ -47,9 +70,17 @@ const submit = (target, text) =>
 const state = () => instance.store.state()
 const origin = () => 'http://127.0.0.1:' + port
 
-async function openReview(width = 1200, hash = 'review') {
+async function openReview(width = 1200, hash = 'review', locale = 'zh-CN') {
   if (page) await page.close()
-  page = await browser.newPage({ viewport: { width, height: 830 }, locale: 'zh-CN' })
+  page = await browser.newPage({ viewport: { width, height: 830 }, locale })
+  if (seedAuthor) {
+    await page.addInitScript(
+      ({ origin, key }) => {
+        if (location.origin === origin) sessionStorage.setItem('pt-author', key)
+      },
+      { origin: origin(), key: fixtureKey },
+    )
+  }
   page.on('pageerror', (e) => errors.push(e))
   page.on('request', (r) => {
     if (r.url().endsWith('/decide') || r.url().endsWith('/mode')) payloads.push(r.postDataJSON())
@@ -126,6 +157,79 @@ async function summaryAndDecisions() {
   await click('#review-summary summary')
   assert.match(await locate('#review-summary p').innerText(), /1 份反馈.*1 项方案/)
   console.log('PASS grouped summary, hidden preference, original notes, individual approval and deferral')
+}
+
+async function dashboardLocale() {
+  const key = randomUUID()
+  await restart({
+    dataDir: 'locale',
+    adminToken: key,
+    requireApproval: true,
+    runner: true,
+    codex: { project: 'Notes', mode: 'branch', files: ['index.html'] },
+  })
+  submit('save', 'Make the save button larger')
+  await openReview(360, 'review', 'en-US')
+  await locate('input[name=key]').waitFor()
+  assert.equal(await locate('h1').textContent(), 'Author sign-in')
+  assert.equal(await locate('#nav a').count(), 0)
+  await locate('input[name=key]').fill(key)
+  await click('.login button')
+  await locate('#approve').waitFor()
+  assert.equal(await locate('h1').textContent(), 'Author dashboard')
+  assert.match(await locate('#review-summary p').textContent(), /1 report.*1 proposal/)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await click('#approve')
+  assert.match(await locate('dialog .explain').textContent(), /index.html.*Nothing is pushed/)
+  await click('#cancel')
+  await click('nav a[href="#install"]')
+  assert.match(await locate('#prompt').textContent(), /docs\/CONNECT.md/)
+  assert.equal(await locate('#prompt').getAttribute('lang'), 'en')
+  await locate('#language').selectOption('zh-CN')
+  assert.match(await locate('#prompt').textContent(), /只有我点批准后/)
+  await page.reload()
+  await locate('#copy-prompt').waitFor()
+  assert.equal(await locate('#language').inputValue(), 'zh-CN')
+  await locate('#language').selectOption('')
+  await click('a[href="#install/manual"]')
+  assert.match(await locate('.guide').textContent(), /feedback service/)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await openReview(390, 'install', 'ja-JP')
+  await locate('input[name=key]').fill(key)
+  await click('.login button')
+  assert.equal(await locate('#prompt').getAttribute('lang'), 'ja')
+  assert.equal(await locate('html').getAttribute('lang'), 'ja')
+  await page.setViewportSize({ width: 320, height: 780 })
+  for (const locale of Object.keys(languages)) {
+    await locate('#language').selectOption(locale)
+    assert.equal(await locate('#prompt').textContent(), promptFor(locale))
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+      locale + ' setup',
+    )
+    await click('a[href="#review"]')
+    await locate('#approve').waitFor()
+    const translated = translations[locale]
+    if (translated) assert.equal(await locate('h1').textContent(), translated['Author dashboard'])
+    if (!locale.startsWith('zh')) assert.doesNotMatch(await draft(0), /增大尺寸|请核对/)
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+      locale + ' review',
+    )
+    await click('#approve')
+    await locate('#cancel').waitFor()
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+      locale + ' modal',
+    )
+    await click('#cancel')
+    await click('a[href="#install"]')
+    await locate('#copy-prompt').waitFor()
+  }
+  console.log('PASS nine dashboard languages, sign-in, approval, setup and persistent selection')
 }
 
 async function protectedDashboard() {
@@ -429,9 +533,10 @@ try {
   await summaryAndDecisions()
   await widgetPositions()
   await protectedDashboard()
+  await dashboardLocale()
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
-  if (instance) await new Promise((resolve) => instance.server.close(resolve))
+  await closeFixture()
   rmSync(root, { recursive: true, force: true })
 }

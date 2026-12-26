@@ -40,7 +40,7 @@ test('static HTML preview and install preserve Chinese paths, permissions and id
   assert.match(preview.stdout, /pixotap\.js/)
   assert.equal(read(), simple)
   assert.equal(run(local + '/').status, 0)
-  const installed = simple.replace('</body>', `<script defer src="${local}/pixotap.js"></script></body>`)
+  const installed = simple.replace('</body>', `<script defer src="${local}/pixotap.js" data-locale="auto"></script></body>`)
   assert.equal(read(), installed)
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o640)
   const { ino } = statSync(file)
@@ -72,7 +72,7 @@ test('Vite entry keeps BOM, CRLF, indentation, module and comments intact', (t) 
   const result = run('https://feedback.example.org/', '--position', 'top-left')
   assert.equal(result.status, 0, result.stderr)
   const snippet =
-    '<script defer src="https://feedback.example.org/pixotap.js" data-position="top-left"></script>'
+    '<script defer src="https://feedback.example.org/pixotap.js" data-locale="auto" data-position="top-left"></script>'
   assert.equal(read(), html.replace('\t</body>', '\t\t' + snippet + '\r\n\t</body>'))
 })
 

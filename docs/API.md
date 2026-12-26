@@ -52,7 +52,6 @@ The widget is a classic script. It uses Shadow DOM and pointer events, without a
         data-endpoint="https://feedback.example.org"
         data-page="/orders/:id"
         data-version="1.4.0"
-        data-locale="en"
         data-position="left"></script>
 ~~~
 
@@ -60,11 +59,13 @@ The widget is a classic script. It uses Shadow DOM and pointer events, without a
 | --- | --- |
 | `data-page` | Static page label. Without one the widget uses the pathname, omits the query and fragment, and replaces some dynamic segments with `:id`. Use an explicit value on personal or private routes. |
 | `data-version` | App version, e.g. `1.4.0`. |
-| `data-locale` | `zh-CN` or `en`. The widget otherwise follows the document language, then browser language. |
+| `data-locale` | Omit to follow the page’s `<html lang>`, then the browser’s preferred languages. Automatic installs set `auto` to follow the browser even on a fixed-language page, or specify a locale to override both. |
 | `data-position` | `manual` hides the floating button. Floating options are `top-left`, `top-right`, `bottom-left` (also `left`) and `bottom-right` (default). |
 | `data-pixotap-trigger` | Attribute on any host button to open selection, including dynamically inserted controls. Use a native button with an accessible label. The script only needs to load once. |
 | `data-pixotap` | Put this attribute on a control, e.g. `data-pixotap="player.play"`. It takes priority over the generated tag-name and sibling-position path. |
 | `data-pixotap-private` | On a container, replaces the locator for selections centered inside it with `area`. The coordinates, page and user's own text are still sent. |
+
+The web and SwiftUI controls support Simplified Chinese (`zh-Hans`), Traditional Chinese (`zh-Hant`), English (`en`), Japanese (`ja`), Korean (`ko`), Spanish (`es`), French (`fr`), German (`de`) and Portuguese (`pt`). Regional tags work too, e.g. `zh-TW`, `fr-CA` and `pt-BR`. English is the fallback. The widget checks the language again each time it opens. SwiftUI follows the view’s locale environment. Notes are sent in the user’s own words.
 
 `window.PixoTapFeedback.open()` opens selection, `.close()` cancels it, and `.destroy()` removes the widget when idle. A successful submission fires `pixotap:sent` with `event.detail.count`. Users can press Escape to cancel or Ctrl/Command + Enter to send. Page content, input values and screenshots are not captured. The reporter can still type sensitive data into a note.
 

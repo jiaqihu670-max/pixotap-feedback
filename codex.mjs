@@ -152,7 +152,13 @@ export async function launch({ config, codex, dir, adminToken }) {
   const endpoint = new URL(config.service)
   check(endpoint.hostname === '127.0.0.1' && endpoint.protocol === 'http:' && endpoint.port, 'Local use only')
   const runnerToken = randomBytes(32).toString('hex')
-  const { server, store } = service({ dir, codex, runnerToken, adminToken })
+  const { server, store } = service({
+    dir,
+    codex,
+    runnerToken,
+    adminToken,
+    playerDemo: codex.preview === preview,
+  })
   const player = codex.preview ? playerServer(config.repo) : null
   let stop = false
   const shutdown = () => {
