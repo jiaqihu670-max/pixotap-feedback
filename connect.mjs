@@ -2,7 +2,15 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
-import { closeSync, existsSync, openSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { createServer } from 'node:net'
 import { basename, join, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -108,7 +116,7 @@ async function openDashboard(service, token) {
     throw new Error('Could not launch the default browser')
   }
 }
-function widget(dir, entry, service, dry = false) {
+function widget(dir, entry, service, option) {
   if (!entry) return
   const html = join(dir, entry)
   check(
@@ -123,7 +131,7 @@ function widget(dir, entry, service, dry = false) {
       '--service',
       service,
       '--require-service',
-      ...(dry ? ['--dry-run'] : []),
+      ...(option ? [option] : []),
     ],
     { stdio: ['ignore', 'pipe', 'pipe'] },
   )
@@ -168,9 +176,11 @@ async function prepare(project, home, values) {
     !git(project, 'status', '--porcelain', '--', ...files),
     'UI files have pending changes. Preserve them and choose a clean approved Git baseline.',
   )
-  widget(project, entry, service, true)
+  const head = git(project, 'rev-parse', 'HEAD')
+  const branch = git(project, 'branch', '--show-current')
+  widget(project, entry, service, '--dry-run')
   // The runner needs a clean, dedicated checkout. Local jobs publish branches in this same Git repository.
-  git(project, 'worktree', 'add', '--quiet', '-b', base, '--', repo, 'HEAD')
+  git(project, 'worktree', 'add', '--quiet', '-b', base, '--', repo, head)
   try {
     widget(repo, entry, service)
     if (entry && git(repo, 'status', '--porcelain', '--', entry)) {
@@ -189,7 +199,22 @@ async function prepare(project, home, values) {
       )
     }
     settings(home, record)
-    write(join(home, 'project.json'), record)
+    // Only the first connection may modify the application. A subsequent --open
+    // can be run after switching branches or replacing the local widget for production.
+    check(
+      git(project, 'rev-parse', 'HEAD') === head &&
+        git(project, 'branch', '--show-current') === branch &&
+        !git(project, 'status', '--porcelain', '--', ...files),
+      'The project changed during setup. Review the current branch and retry.',
+    )
+    const file = join(home, 'project.json')
+    writeFileSync(file, JSON.stringify(record, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
+    try {
+      widget(project, entry, service)
+    } catch (err) {
+      unlinkSync(file)
+      throw err
+    }
     return record
   } catch (err) {
     // Only the checkout and branch created by this invocation are eligible for rollback.
@@ -252,26 +277,43 @@ async function main() {
         'Project already configured with a different ' + opt + '. Review ' + file,
       )
   }
-  if (!active) {
-    if (!record.agent) checkLogin()
-    settings(home, record)
-    const log = openSync(join(home, 'worker.log'), 'a', 0o600)
-    const child = spawn(process.execPath, [import.meta.filename, '--serve', home], {
-      detached: true,
-      cwd: root,
-      stdio: ['ignore', log, log],
-    })
-    closeSync(log)
-    child.unref()
-    for (let i = 0; i < 80 && child.exitCode === null && !(await online(record, token)); i++) await wait(100)
-    check(
-      child.exitCode === null && (await online(record, token)),
-      'Worker did not start. Check ' + join(home, 'worker.log'),
-    )
-    write(pidfile, child.pid)
+  // Validate the current checkout before spawning a worker. Never reinstall on restart.
+  widget(project, record.entry, record.service, '--check-installed')
+  let child
+  try {
+    if (!active) {
+      if (!record.agent) checkLogin()
+      settings(home, record)
+      const log = openSync(join(home, 'worker.log'), 'a', 0o600)
+      try {
+        child = spawn(process.execPath, [import.meta.filename, '--serve', home], {
+          detached: true,
+          cwd: root,
+          stdio: ['ignore', log, log],
+        })
+        await once(child, 'spawn')
+        child.unref()
+      } finally {
+        closeSync(log)
+      }
+      for (let i = 0; i < 80 && child.exitCode === null && !(await online(record, token)); i++)
+        await wait(100)
+      check(
+        child.exitCode === null && (await online(record, token)),
+        'Worker did not start. Check ' + join(home, 'worker.log'),
+      )
+      write(pidfile, child.pid)
+    }
+    if (values.open) await openDashboard(record.service, token)
+  } catch (error) {
+    // The previously active service may belong to an existing author session.
+    // Stop only a worker spawned by this invocation, using its graceful shutdown.
+    if (child?.pid && child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGTERM')
+      for (let i = 0; i < 40 && running(child.pid); i++) await wait(100)
+    }
+    throw error
   }
-  widget(project, record.entry, record.service)
-  if (values.open) await openDashboard(record.service, token)
   console.log(
     JSON.stringify(
       {

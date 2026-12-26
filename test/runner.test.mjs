@@ -85,7 +85,12 @@ test('failed test, dirty branch and unsafe path cannot land changes', async (t) 
 test('automatic queue to runner to tested local fast-forward, once only', async (t) => {
   const { git, root, config } = project(t)
   const runnerToken = randomUUID()
-  const { server, store } = service({ dir: join(root, 'db'), adminToken: randomUUID(), runnerToken, delay: 1000 })
+  const { server, store } = service({
+    dir: join(root, 'db'),
+    adminToken: randomUUID(),
+    runnerToken,
+    delay: 1000,
+  })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(() => server.close())
@@ -106,4 +111,48 @@ test('automatic queue to runner to tested local fast-forward, once only', async 
   assert.equal(store.state().history[0].status, 'applied')
   assert.match(git('show', 'main:player.css'), /82px/)
   assert.equal(await runOnce(config, runnerToken), null)
+})
+
+test('transient completion failures never repeat the claim or run the agent again', async (t) => {
+  const { git, root, config } = project(t)
+  const runnerToken = randomUUID()
+  const { server, store } = service({ dir: join(root, 'db'), adminToken: randomUUID(), runnerToken })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  config.service = 'http://127.0.0.1:' + server.address().port
+  store.submit({
+    id: randomUUID(),
+    page: '/player',
+    viewport: { width: 390, height: 780 },
+    notes: [{ target: 'play', text: 'make play larger', rect: [0.3, 0.1, 0.2, 0.2] }],
+  })
+  const { revision, pending } = store.state()
+  const id = store.decide({ action: 'approve', ids: [pending[0].id], revision })
+  const original = globalThis.fetch
+  let claims = 0
+  const reports = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.endsWith('/claim')) claims++
+    if (url.endsWith('/complete')) {
+      reports.push(options.body)
+      if (reports.length === 1) return new Response('', { status: 503 })
+      if (reports.length === 2) {
+        const saved = await original(url, options)
+        assert.equal(saved.status, 200)
+        await saved.text()
+        throw new TypeError('connection closed after commit')
+      }
+    }
+    return original(url, options)
+  })
+  const result = await runOnce(config, runnerToken)
+  assert.equal(result.status, 'branch')
+  assert.equal(claims, 1)
+  assert.equal(reports.length, 3)
+  assert.equal(new Set(reports).size, 1)
+  assert.equal(store.batch(id).result, result.result)
+  assert.equal(store.batch(id).status, 'branch')
+  assert.equal(git('rev-list', '--count', 'main..pixotap/' + id), '1')
+  assert.equal(store.claim(), null)
 })

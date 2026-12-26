@@ -190,6 +190,7 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   writeFileSync(join(repo, 'index.html'), other)
   assert.throws(() => cli(), /another service/)
   assert.equal(readFileSync(join(repo, 'index.html'), 'utf8'), other)
+  assert.equal((await fetch(origin + '/api/config')).status, 200, 'the existing worker stays available')
   writeFileSync(join(repo, 'index.html'), installed)
   const call = (path, body, key = token) =>
     fetch(origin + '/api/' + path, {
@@ -254,6 +255,37 @@ test('downloaded kit provisions a real isolated Git worktree, receives and merge
   assert.equal(readFileSync(authorKeyFile, 'utf8'), token)
   assert.equal((await state()).history[0].id, job.id)
   assert.equal(git('branch', '--list', 'pixotap/*').split('\n').length, 1)
+  cli('--stop')
+  // A restart (including --open) is not permission to inject loopback URLs into another branch.
+  const entry = join(repo, 'index.html')
+  const offline = async () =>
+    assert.rejects(fetch(origin + '/api/config', { signal: AbortSignal.timeout(1500) }), /fetch failed/)
+  git('switch', '-qc', 'production')
+  git('restore', '--', 'index.html')
+  const clean = readFileSync(entry, 'utf8')
+  assert.throws(() => cli(), /widget is missing/)
+  assert.equal(readFileSync(entry, 'utf8'), clean)
+  assert.equal(git('status', '--porcelain'), '')
+  await offline()
+  writeFileSync(entry, other)
+  assert.throws(() => cli(), /another service/)
+  assert.equal(readFileSync(entry, 'utf8'), other)
+  await offline()
+  git('restore', '--', 'index.html')
+  git('switch', '-q', 'main')
+  writeFileSync(entry, installed)
+  // Simulate a disk error after startup. The detached worker must not survive the failed command.
+  const pidfile = join(dirname(configuration), 'worker.pid')
+  rmSync(pidfile, { force: true })
+  mkdirSync(pidfile)
+  try {
+    assert.throws(() => cli(), /EISDIR|EPERM|EACCES/)
+    await offline()
+  } finally {
+    rmSync(pidfile, { recursive: true, force: true })
+  }
+  assert.equal(JSON.parse(cli()).service, origin)
+  assert.equal((await state()).history[0].id, job.id)
   cli('--stop')
   if (process.platform !== 'win32') {
     const backup = authorKeyFile + '.saved'

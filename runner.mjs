@@ -189,7 +189,7 @@ export async function runOnce(config, token) {
       redirect: 'error',
       signal: AbortSignal.timeout(15000),
     })
-    check(res.ok, 'Runner endpoint returned ' + res.status)
+    check(res.ok, 'Runner endpoint returned ' + res.status, res.status)
     return res.json()
   }
   const { job } = await request('claim', {})
@@ -211,8 +211,22 @@ export async function runOnce(config, token) {
             : '请检查工作副本、分支和文件范围。重新排队前先确认本批次是否已经落地。',
     }
   }
-  await request('complete', { id: job.id, lease: job.lease, ...result })
-  return result
+  // Only repeat the exact same receipt, never a claim, Git operation or model run.
+  const receipt = { id: job.id, lease: job.lease, ...result }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await request('complete', receipt)
+      return result
+    } catch (err) {
+      const transient =
+        err.status >= 500 ||
+        [408, 429].includes(err.status) ||
+        err instanceof TypeError ||
+        err.name === 'TimeoutError'
+      if (!transient || attempt >= 2) throw err
+      await wait(300 * 3 ** attempt)
+    }
+  }
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

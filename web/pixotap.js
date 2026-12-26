@@ -10,6 +10,7 @@
       launch: 'Send feedback',
       edit: 'Edit pin',
       select: 'Drag an area or tap a control',
+      changed: 'View changed. Restore it to add pins, or review and send.',
       review: 'Review',
       whole: 'Whole page',
       move: 'Move toolbar',
@@ -31,6 +32,7 @@
       launch: '给开发者反馈',
       edit: '编辑标记',
       select: '拖动框选，或点选控件',
+      changed: '页面或窗口已变化。恢复后可继续框选，也可查看并发送。',
       review: '查看标记',
       whole: '整页反馈',
       move: '移动工具条',
@@ -52,6 +54,7 @@
       launch: '提供意見回饋',
       edit: '編輯標記',
       select: '拖曳框選，或點選控制項',
+      changed: '頁面或視窗已變更。還原後可繼續框選，也可查看並送出。',
       review: '查看標記',
       whole: '整頁回饋',
       move: '移動工具列',
@@ -73,6 +76,7 @@
       launch: 'フィードバックを送信',
       edit: 'マークを編集',
       select: '範囲をドラッグするか、項目をタップ',
+      changed: '画面が変わりました。元に戻して追加するか、確認して送信してください。',
       review: '確認',
       whole: 'ページ全体',
       move: 'ツールバーを移動',
@@ -94,6 +98,7 @@
       launch: '의견 보내기',
       edit: '표시 편집',
       select: '영역을 드래그하거나 항목을 탭하세요',
+      changed: '화면이 바뀌었습니다. 원래 화면으로 돌아가 추가하거나 검토 후 보내세요.',
       review: '확인',
       whole: '전체 페이지',
       move: '도구 모음 이동',
@@ -115,6 +120,7 @@
       launch: 'Enviar comentarios',
       edit: 'Editar marca',
       select: 'Arrastra para marcar un área o toca un elemento',
+      changed: 'La vista cambió. Restáurala para añadir marcas o revisa y envía.',
       review: 'Revisar',
       whole: 'Página completa',
       move: 'Mover barra de herramientas',
@@ -122,7 +128,8 @@
       heading: '¿Qué se podría mejorar?',
       placeholder: '¿Qué ocurrió? ¿Qué cambiarías?',
       feedback: 'Tus comentarios',
-      privacy: 'Se envían los comentarios, el identificador de página, la versión y las coordenadas del área. Sin capturas de pantalla.',
+      privacy:
+        'Se envían los comentarios, el identificador de página, la versión y las coordenadas del área. Sin capturas de pantalla.',
       remove: 'Quitar',
       more: 'Otra zona',
       send: 'Enviar',
@@ -136,6 +143,7 @@
       launch: 'Donner mon avis',
       edit: 'Modifier le repère',
       select: 'Tracez un cadre ou touchez un élément',
+      changed: 'La vue a changé. Rétablissez-la pour annoter ou vérifiez et envoyez.',
       review: 'Vérifier',
       whole: 'Page entière',
       move: 'Déplacer la barre d’outils',
@@ -143,7 +151,8 @@
       heading: 'Que souhaitez-vous améliorer\u202f?',
       placeholder: 'Que s’est-il passé\u202f? Que changeriez-vous\u202f?',
       feedback: 'Votre avis',
-      privacy: 'Seuls vos commentaires, l’identifiant de page, la version et les coordonnées de la zone sont envoyés. Aucune capture d’écran.',
+      privacy:
+        'Seuls vos commentaires, l’identifiant de page, la version et les coordonnées de la zone sont envoyés. Aucune capture d’écran.',
       remove: 'Retirer',
       more: 'Autre zone',
       send: 'Envoyer',
@@ -157,6 +166,7 @@
       launch: 'Feedback geben',
       edit: 'Markierung bearbeiten',
       select: 'Bereich aufziehen oder Element antippen',
+      changed: 'Ansicht geändert. Zum Markieren zurückkehren oder prüfen und senden.',
       review: 'Prüfen',
       whole: 'Ganze Seite',
       move: 'Werkzeugleiste verschieben',
@@ -178,6 +188,7 @@
       launch: 'Enviar feedback',
       edit: 'Editar marcação',
       select: 'Arraste para marcar uma área ou toque num item',
+      changed: 'A tela mudou. Restaure para marcar ou revise e envie.',
       review: 'Rever',
       whole: 'Página inteira',
       move: 'Mover barra de ferramentas',
@@ -185,7 +196,8 @@
       heading: 'O que podemos melhorar?',
       placeholder: 'O que aconteceu? O que mudaria?',
       feedback: 'Seu comentário',
-      privacy: 'Enviamos os comentários, o ID da página, a versão e as coordenadas da área. Sem capturas de tela.',
+      privacy:
+        'Enviamos os comentários, o ID da página, a versão e as coordenadas da área. Sem capturas de tela.',
       remove: 'Remover',
       more: 'Outra área',
       send: 'Enviar',
@@ -233,6 +245,7 @@
     .launch.left{left:max(var(--gap),env(safe-area-inset-left));right:auto}
     .launch.top{top:max(var(--gap),env(safe-area-inset-top));bottom:auto}
     .layer{position:fixed;inset:0;pointer-events:auto;cursor:crosshair;background:#10241e29;touch-action:none;user-select:none;overscroll-behavior:none}
+    .layer.blocked{cursor:default}
     .layer.edit{cursor:default;background:#14221f4d}
     .toolbar,.form,.message{pointer-events:auto;position:fixed;background:#fff;padding:16px;border:1px solid #1d252419;box-shadow:0 12px 55px #1b292631,0 2px 6px #1b292616;border-radius:18px;cursor:auto}
     .toolbar,.message{left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 16px);background:#202622;color:#fff;padding:9px 12px 9px 18px;border-radius:15px;top:max(14px,env(safe-area-inset-top));font-size:13px}
@@ -388,6 +401,44 @@
       else draw(b, 'span', 'num', String(i + 1))
     })
   }
+  // Each report has one location and viewport. Never mix pins from different layouts.
+  // The URL is only compared in memory. The outgoing page still uses route() above.
+  let locationAtPin
+  const viewEvents = ['resize', 'scroll', 'popstate', 'hashchange']
+  function captureView() {
+    locationAtPin = location.href
+    page = route()
+    viewport = { width: innerWidth, height: innerHeight, scrollX, scrollY }
+  }
+  function sameView() {
+    return (
+      locationAtPin === location.href &&
+      viewport.width === innerWidth &&
+      viewport.height === innerHeight &&
+      Math.abs(viewport.scrollX - scrollX) < 1 &&
+      Math.abs(viewport.scrollY - scrollY) < 1
+    )
+  }
+  function canMark() {
+    const blocked = notes.length > 0 && !sameView()
+    if (blocked !== boxes.hidden) {
+      boxes.hidden = blocked
+      area.classList.toggle('blocked', blocked)
+      bar.firstElementChild.textContent = blocked ? t.changed : t.select
+    }
+    return !blocked
+  }
+  function viewChanged() {
+    if (!active) return
+    if (drag && !sameView()) {
+      drag = null
+      bar.hidden = false
+      marks()
+    }
+    canMark()
+    // A software keyboard can resize the viewport. Keep the composer and draft intact.
+    positionForm()
+  }
   function open() {
     if (active) return
     localize()
@@ -399,8 +450,6 @@
     host.setAttribute('data-active', '')
     launch.hidden = true
     panel.hidden = false
-    page = route()
-    viewport = { width: innerWidth, height: innerHeight, scrollX, scrollY }
     notes = []
     lastPayload = null
     area = draw(panel, 'div', 'layer')
@@ -408,14 +457,15 @@
     bar = draw(panel, 'div', 'toolbar')
     form = draw(panel, 'div', 'form')
     area.onpointerdown = (e) => {
-      if (edit >= 0 || !e.isPrimary || e.button !== 0) return
+      if (edit >= 0 || !e.isPrimary || e.button !== 0 || !canMark()) return
+      if (!notes.length) captureView()
       e.preventDefault()
       area.setPointerCapture(e.pointerId)
       drag = [e.clientX, e.clientY]
       bar.hidden = true
     }
     area.onpointermove = (e) => {
-      if (edit >= 0 || !e.isPrimary) return
+      if (edit >= 0 || !e.isPrimary || !canMark()) return
       boxes.querySelector('.hover')?.remove()
       const x = e.clientX,
         y = e.clientY
@@ -432,6 +482,7 @@
     }
     area.onpointerup = (e) => {
       if (!drag || !e.isPrimary) return
+      if (!sameView()) return viewChanged()
       const x = e.clientX,
         y = e.clientY
       const tap = Math.hypot(x - drag[0], y - drag[1]) < 7
@@ -441,6 +492,8 @@
       add({ target: hit.target, rect })
     }
     document.addEventListener('keydown', onKey, true)
+    for (const event of viewEvents) window.addEventListener(event, viewChanged)
+    window.navigation?.addEventListener('currententrychange', viewChanged)
     window.visualViewport?.addEventListener('resize', positionForm)
     window.visualViewport?.addEventListener('scroll', positionForm)
     choose()
@@ -453,6 +506,9 @@
     active = false
     drag = null
     document.removeEventListener('keydown', onKey, true)
+    for (const event of viewEvents) window.removeEventListener(event, viewChanged)
+    window.navigation?.removeEventListener('currententrychange', viewChanged)
+    locationAtPin = null
     window.visualViewport?.removeEventListener('resize', positionForm)
     window.visualViewport?.removeEventListener('scroll', positionForm)
     document.documentElement.style.overflow = oldOverflow
@@ -463,6 +519,8 @@
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
   }
   function onKey(e) {
+    // IME candidates own Escape, arrows and Tab until composition ends.
+    if (e.isComposing || e.keyCode === 229) return
     if (e.key === 'Escape') {
       e.preventDefault()
       e.stopPropagation()
@@ -490,7 +548,8 @@
     bar.hidden = false
     bar.replaceChildren()
     marks()
-    draw(bar, 'span', '', t.select)
+    draw(bar, 'span', '', boxes.hidden ? t.changed : t.select).setAttribute('role', 'status')
+    canMark()
     const focus = notes.length
       ? button(bar, '', t.review + ' (' + notes.length + ')', () => showEditor(notes.length - 1))
       : button(bar, '', t.whole, () => add({ target: 'area', rect: [0, 0, 1, 1] }))
@@ -499,7 +558,8 @@
     focus.focus({ preventScroll: true })
   }
   function add(note) {
-    if (notes.length >= 8) return
+    if (notes.length >= 8 || !canMark()) return
+    if (!notes.length) captureView()
     notes.push({ ...note, text: '' })
     showEditor(notes.length - 1)
   }
@@ -538,7 +598,14 @@
     field.oninput = enable
     enable()
     field.onkeydown = (e) => {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing && !submit.disabled) submit.click()
+      if (
+        e.key === 'Enter' &&
+        (e.ctrlKey || e.metaKey) &&
+        !e.isComposing &&
+        e.keyCode !== 229 &&
+        !submit.disabled
+      )
+        submit.click()
     }
     async function send() {
       if (sending || notes.some((n) => !n.text.trim())) return

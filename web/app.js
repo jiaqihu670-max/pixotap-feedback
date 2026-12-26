@@ -55,6 +55,7 @@ language.onchange = () => {
   }
   applyLanguage()
   if (state) route()
+  else if ($('#retry-signin')) reconnect(authorKey)
   else if ($('.login')) login()
 }
 function summaryText(summary) {
@@ -88,19 +89,38 @@ let state,
   authorKey = null,
   session = 0,
   request = 0
+// The tab remains usable in memory when the browser blocks storage, including its getter.
+function readTab(name) {
+  try {
+    return sessionStorage.getItem(name)
+  } catch {
+    return null
+  }
+}
+function writeTab(name, value) {
+  try {
+    if (value == null) sessionStorage.removeItem(name)
+    else sessionStorage.setItem(name, value)
+    return true
+  } catch {
+    // A failed write must not revive an older value on reload.
+    if (value != null) writeTab(name, null)
+    return false
+  }
+}
 // Keep only this tab's review choices, never a copy of the raw feedback.
 const draftKey = 'pt-review-v1'
-let drafts = { groups: {} }
+let drafts = { groups: {} },
+  warnedAboutStorage = false
 try {
-  const saved = JSON.parse(sessionStorage.getItem(draftKey))
+  const saved = JSON.parse(readTab(draftKey))
   if (saved?.groups) drafts = saved
 } catch {
-  sessionStorage.removeItem(draftKey)
+  writeTab(draftKey, null)
 }
 function saveDrafts() {
-  try {
-    sessionStorage.setItem(draftKey, JSON.stringify(drafts))
-  } catch {
+  if (!writeTab(draftKey, JSON.stringify(drafts)) && !warnedAboutStorage) {
+    warnedAboutStorage = true
     toast(t('草稿暂时只能保留在本页，请勿重新加载页面。', 'Drafts are only saved in this tab. Keep it open.'))
   }
 }
@@ -150,7 +170,11 @@ async function send(path, body, key) {
     credentials: 'omit',
     keepalive: path === 'admin/logout',
   })
-  const data = await res.json()
+  const data = await res.json().catch((error) => {
+    // A proxy may send a non-JSON denial. Respect the HTTP status in that case too.
+    if (!res.ok) error.status = res.status
+    throw error
+  })
   if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status })
   return data
 }
@@ -161,7 +185,7 @@ async function api(path, body) {
     if (current !== session) throw new Error(t('登录状态已变化', 'Sign-in status changed'))
     return data
   } catch (error) {
-    if (current === session && error.status === 401) login()
+    if (current === session && [401, 403].includes(error.status)) login()
     throw error
   }
 }
@@ -201,8 +225,8 @@ function clearAuthor() {
   window.PixoTapFeedback?.destroy()
   tab = 'pending'
   drafts = { groups: {} }
-  sessionStorage.removeItem('pt-author')
-  sessionStorage.removeItem(draftKey)
+  writeTab('pt-author', null)
+  writeTab(draftKey, null)
   dialog.close()
   dialog.replaceChildren()
   delete dialog.dataset.batch
@@ -221,6 +245,19 @@ function login() {
     e.target.querySelector('button').disabled = true
     enter(new FormData(e.target).get('key').trim())
   }
+}
+// Restoring a tab is not a new sign-in. Keep drafts private until the same key succeeds.
+function reconnect(key) {
+  authorKey = key
+  app.innerHTML = `<div class="card login">
+    <p>${t('连接失败，请检查反馈服务。', 'Cannot connect. Check the feedback service.')}</p>
+    <button class="btn primary" id="retry-signin">${t('刷新', 'Refresh')}</button>
+    ${t('<button class="link" id="exit">退出登录</button>', '<button class="link" id="exit">Sign out</button>')}</div>`
+  $('#retry-signin').onclick = (event) => {
+    event.currentTarget.disabled = true
+    enter(authorKey)
+  }
+  $('#exit').onclick = logout
 }
 async function enter(key, ticket = null) {
   if (ticket !== null) clearAuthor()
@@ -241,11 +278,13 @@ async function enter(key, ticket = null) {
     config = settings
     state = next
     authorKey = settings.login ? key : null
-    if (authorKey) sessionStorage.setItem('pt-author', authorKey)
-    else sessionStorage.removeItem('pt-author')
+    writeTab('pt-author', authorKey)
     route()
   } catch (error) {
     if (current !== session) return
+    const transient = !error.status || error.status >= 500 || [408, 429].includes(error.status)
+    if (!state && transient && key && (key === readTab('pt-author') || key === authorKey))
+      return reconnect(key)
     login()
     toast(
       ticket !== null
@@ -474,7 +513,7 @@ function group(g, canEdit) {
     </div></article>`
 }
 function historyRow(b) {
-  return `<button class="history" data-batch="${b.id}"><div><strong>${escape(b.summary)}${b.count > 1 ? (zh ? ' 等 ' + b.count + ' 项' : ' · ' + units(b.count, '项方案', 'proposal')) : ''}</strong>
+  return `<button class="history" data-batch="${b.id}"><div><strong>${escape(proposal(b).summary)}${b.count > 1 ? (zh ? ' 等 ' + b.count + ' 项' : ' · ' + units(b.count, '项方案', 'proposal')) : ''}</strong>
   <small>${when(b.created)} · ${b.mode === 'auto' ? t('自动处理', 'Automatic') : t('作者操作', 'Manual')}</small></div><span class="tag">${escape(statusText(b.status))}</span>${icon('arrow')}</button>`
 }
 function agentLabel(prefix = '', suffix = '') {
@@ -888,5 +927,5 @@ window.addEventListener('pageshow', (event) => {
 })
 window.addEventListener('pixotap:sent', () => refresh(true))
 setInterval(refresh, 3500)
-enter(sessionStorage.getItem('pt-author'), initialTicket)
+enter(readTab('pt-author'), initialTicket)
 initialTicket = null

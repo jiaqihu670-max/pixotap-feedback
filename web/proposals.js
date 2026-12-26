@@ -124,7 +124,7 @@ const labels = {
 
 export function localProposal(group, locale, area) {
   const words = labels[locale]
-  if (!words || !group.notes?.length || group.edited) return group
+  if (!words || !group.kind || !group.target || !group.title) return group
   const name = group.target === 'area' ? area : group.target
   const goal = group.conflict ? words.conflict : (words[group.kind] ?? words[group.title])
   if (!goal) return group
@@ -132,10 +132,12 @@ export function localProposal(group, locale, area) {
     const chars = Array.from(note.text.replace(/\s+/gu, ' '))
     return '“' + chars.slice(0, length).join('') + (chars.length > length ? '…' : '') + '”'
   }
-  const first = group.notes[0]
   const literal = !group.conflict && ['failure', 'visibility', 'other'].includes(group.kind)
-  const title = literal ? quoted(first, 32) : goal
+  const title = literal ? '“' + group.title + '”' : goal
   const summary = name.split(' > ').at(-1) + ' · ' + title
+  // History rows omit notes. Always keep the author's own wording in the batch details.
+  if (!group.notes?.length || group.edited) return { ...group, summary }
+  const first = group.notes[0]
   const reference = group.notes.find((n) => /\d+(?:\.\d+)?\s*(?:px|pt|rem|em|%|像素|磅)/iu.test(n.text))
   let detail
   if (group.conflict) detail = ''

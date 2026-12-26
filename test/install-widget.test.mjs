@@ -40,7 +40,10 @@ test('static HTML preview and install preserve Chinese paths, permissions and id
   assert.match(preview.stdout, /pixotap\.js/)
   assert.equal(read(), simple)
   assert.equal(run(local + '/').status, 0)
-  const installed = simple.replace('</body>', `<script defer src="${local}/pixotap.js" data-locale="auto"></script></body>`)
+  const installed = simple.replace(
+    '</body>',
+    `<script defer src="${local}/pixotap.js" data-locale="auto"></script></body>`,
+  )
   assert.equal(read(), installed)
   if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o640)
   const { ino } = statSync(file)
@@ -157,4 +160,34 @@ test('ambiguous HTML, incompatible encodings and symlinks are never replaced', (
   symlinkSync(file, symlink)
   assert.equal(spawnSync(process.execPath, [installer, symlink, '--service', local]).status, 1)
   assert.equal(read(), simple)
+})
+
+test('read-only widget checks refuse missing or foreign scripts without changing an entry', (t) => {
+  for (const [snippet, status] of [
+    ['', 1],
+    [`<script defer src="${local}/pixotap.js"></script>`, 0],
+    [`<script type="text/javascript" src="${local}/pixotap.js" data-locale="fr"></script>`, 0],
+    ['<script src="https://production.example/pixotap.js"></script>', 1],
+    [`<script type="module" src="${local}/pixotap.js"></script>`, 1],
+    [`<script nomodule src="${local}/pixotap.js"></script>`, 1],
+    [`<script type="text/plain" src="${local}/pixotap.js"></script>`, 1],
+  ]) {
+    const html = simple.replace('</body>', snippet + '</body>')
+    const { run, read, file } = fixture(t, html)
+    const before = statSync(file).ino
+    assert.equal(run(local, '--check-installed').status, status, snippet)
+    assert.equal(read(), html)
+    assert.equal(statSync(file).ino, before)
+  }
+})
+
+test('inert template scripts cannot make an unconnected page appear connected', (t) => {
+  const template = `<template><template><script src="${local}/pixotap.js"></script></template></template>`
+  const html = simple.replace('</body>', template + '</body>')
+  const { run, read } = fixture(t, html)
+  assert.equal(run(local, '--check-installed').status, 1)
+  assert.equal(read(), html)
+  assert.equal(run(local, '--require-service').status, 0)
+  assert.ok(read().includes(template + '<script defer'))
+  assert.equal(run(local, '--check-installed').status, 0)
 })

@@ -208,6 +208,13 @@ async function dashboardLocale() {
       true,
       locale + ' setup',
     )
+    await click('a[href="#install/manual"]')
+    await locate('.guide').waitFor()
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+      locale + ' self-host at 320px',
+    )
     await click('a[href="#review"]')
     await locate('#approve').waitFor()
     const translated = translations[locale]
@@ -230,6 +237,73 @@ async function dashboardLocale() {
     await locate('#copy-prompt').waitFor()
   }
   console.log('PASS nine dashboard languages, sign-in, approval, setup and persistent selection')
+}
+
+async function activationAndDraftRecovery() {
+  const key = randomUUID()
+  await restart({ adminToken: key, requireApproval: true, dataDir: 'recovery' })
+  submit('start', 'Please make the start button larger')
+  await openReview(390, 'review', 'en-US')
+  async function signIn() {
+    await locate('input[name=key]').fill(key)
+    await click('.login button')
+    await locate('#approve').waitFor()
+  }
+  await signIn()
+  const authorText = 'Increase only the start button to 54px'
+  await edit(0, authorText)
+  await item(0).locator('input[name=group]').uncheck()
+  // The cached tab must not display feedback or lose its drafts during a temporary outage.
+  await page.route('**/api/admin/state', (route) => route.abort(), { times: 1 })
+  await page.reload()
+  await locate('#retry-signin').waitFor()
+  assert.equal(await locate('#nav a, .proposal, #approve').count(), 0)
+  assert.ok(!(await locate('body').textContent()).includes(authorText))
+  await locate('#language').selectOption('fr')
+  await click('#retry-signin')
+  await locate('#approve').waitFor()
+  assert.equal(await draft(0), authorText)
+  assert.deepEqual(await selection(), [false])
+  await page.route('**/api/admin/state', (route) => route.fulfill({ status: 403, body: 'Forbidden' }), {
+    times: 1,
+  })
+  await page.reload()
+  await locate('input[name=key]').waitFor()
+  assert.ok(await page.evaluate(() => !sessionStorage['pt-author'] && !sessionStorage['pt-review-v1']))
+  await signIn()
+  assert.notEqual(await draft(0), authorText)
+  console.log('PASS transient reconnect keeps private drafts hidden, forbidden response clears them')
+
+  // Even the sessionStorage getter may throw in a restricted browser.
+  await page.addInitScript(() =>
+    Object.defineProperty(window, 'sessionStorage', {
+      get() {
+        throw new DOMException('Storage unavailable', 'SecurityError')
+      },
+    }),
+  )
+  await page.reload()
+  await signIn()
+  await edit(0, authorText)
+  await locate('#language').selectOption('en')
+  assert.equal(await draft(0), authorText)
+  await approve()
+  await locate('dialog[data-batch]').waitFor()
+  assert.equal(await locate('dialog .change').innerText(), authorText)
+  await click('dialog .plain')
+  await click('[data-tab=history]')
+  assert.equal(await locate('.history strong').innerText(), 'start · Increase size')
+  await locate('#language').selectOption('fr')
+  assert.equal(await locate('.history strong').innerText(), 'start · Agrandir')
+  await click('.history')
+  await locate('dialog[data-batch]').waitFor()
+  assert.equal(await locate('dialog .proposal h3').innerText(), 'start · Agrandir')
+  assert.equal(await locate('dialog .change').innerText(), authorText)
+  await click('dialog .plain')
+  await click('#exit')
+  await locate('input[name=key]').waitFor()
+  assert.equal(await locate('#nav a, .history, .proposal').count(), 0)
+  console.log('PASS storage-disabled sign-in and logout, localized history keeps author edits intact')
 }
 
 async function protectedDashboard() {
@@ -534,6 +608,7 @@ try {
   await widgetPositions()
   await protectedDashboard()
   await dashboardLocale()
+  await activationAndDraftRecovery()
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

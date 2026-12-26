@@ -12,7 +12,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || undefined, headless: true })
 let server
 
-// Serve just the public guide under the same subpath used on GitHub Pages.
+// Serve the same files at both the project path and a dedicated hostname’s root.
 async function localGuide() {
   const assets = new Map()
   const base = '/pixotap-feedback/'
@@ -27,6 +27,7 @@ async function localGuide() {
     assets.set(base + name, [mime, readFileSync(new URL('../docs/' + name, import.meta.url))])
   }
   assets.set(base, assets.get(base + 'index.html'))
+  for (const [key, value] of [...assets]) assets.set('/' + key.slice(base.length), value)
   server = createServer((request, response) => {
     const asset = assets.get(request.url.split('?')[0])
     if (!asset || request.method !== 'GET') return response.writeHead(404).end()
@@ -92,6 +93,15 @@ async function check(url, locale, lang, width) {
   await at('.walkthrough[data-step="1"] .review').waitFor()
   assert.equal(await at('#approve span').textContent(), text.approve)
   await fits('review')
+  assert.equal(
+    await page.evaluate(
+      () =>
+        document.querySelector('.review').getBoundingClientRect().top >=
+        document.querySelector('.caption').getBoundingClientRect().bottom,
+    ),
+    true,
+    lang + ' demo caption',
+  )
   await at('#approve').click()
   await at('.walkthrough[data-step="2"] .success').waitFor()
   await fits('success')
@@ -146,8 +156,35 @@ async function check(url, locale, lang, width) {
   console.log('PASS', locale, lang, width, 'demo, AI prompt, self-hosting and history')
 }
 
+async function checkDirectLinks(base) {
+  const page = await browser.newPage({
+    locale: 'de-DE',
+    viewport: { width: 320, height: 640 },
+    reducedMotion: 'reduce',
+  })
+  page.setDefaultTimeout(5500)
+  for (const hash of ['#install', '#install/manual', '#overview']) {
+    await page.goto('about:blank')
+    await page.goto(base + hash)
+    await page.locator('#locale-text').waitFor()
+    await page
+      .locator(hash === '#install' ? '#copy-prompt' : hash === '#install/manual' ? '#manual' : '#overview')
+      .waitFor()
+    assert.equal(await page.evaluate(() => scrollY), 0, hash + ' must keep the navigation in view')
+    if (hash === '#install/manual') {
+      await page.locator('#methods a').first().click()
+      await page.locator('#copy-prompt').waitFor()
+      assert.equal(await page.evaluate(() => scrollY), 0)
+    }
+  }
+  await page.close()
+  console.log('PASS deep links and navigation at ' + new URL(base).pathname)
+}
+
 try {
   const url = process.argv[2] || (await localGuide())
+  await checkDirectLinks(url)
+  if (server) await checkDirectLinks(new URL('/', url).href)
   for (const [locale, lang, width] of [
     ['zh-CN', 'zh-CN', 1360],
     ['zh-HK', 'zh-TW', 375],

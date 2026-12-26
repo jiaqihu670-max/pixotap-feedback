@@ -19,6 +19,7 @@ const usage = `node install-widget.mjs "/path/to/app/index.html" --service http:
   --service   本机 HTTP 或 HTTPS 服务地址，只填写来源，不含路径、密钥或参数。
   --position  ${positions.join(' | ')}，默认右下角。manual 需自行添加触发按钮。
   --require-service  若已有脚本指向其他反馈服务，停止接入。
+  --check-installed  只读检查当前入口是否已接入指定服务，缺失或不匹配时返回失败。
   --dry-run   仅预览，不写入文件。已有 PixoTap 脚本时保留原配置。`
 
 function origin(value) {
@@ -37,11 +38,13 @@ function origin(value) {
 
 function hasWidget(tag, expected) {
   const attrs = /\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g
-  let src, endpoint
+  let src, endpoint, type, noModule
   for (const [, name, double, single, bare] of tag.matchAll(attrs)) {
     const value = (double ?? single ?? bare ?? '').trim()
     if (name.toLowerCase() === 'src') src ??= value
     if (name.toLowerCase() === 'data-endpoint') endpoint ??= value
+    if (name.toLowerCase() === 'type') type ??= value.toLowerCase()
+    if (name.toLowerCase() === 'nomodule') noModule = true
   }
   const path = src?.split(/[?#]/, 1)[0]
   if (!path || !/(?:^|\/)pixotap\.js$/i.test(path)) return false
@@ -50,6 +53,9 @@ function hasWidget(tag, expected) {
     (path !== expected + '/pixotap.js' || (endpoint && URL.parse(endpoint)?.origin !== expected))
   )
     throw new Error('Existing widget belongs to another service. Keep it intact and check its origin.')
+  // The standalone widget reads document.currentScript, unavailable in ES modules.
+  if (noModule || (type && !/^(?:text|application)\/(?:x-)?(?:java|ecma)script$/.test(type)))
+    throw new Error('PixoTap needs an active classic script. Check type and nomodule on the existing tag.')
   return true
 }
 
@@ -59,6 +65,7 @@ function insert(html, snippet, expected) {
   const invalid = new Error('请提供有完整 <body> 和 </body> 的静态 HTML 入口。文件未修改。')
   let start, end
   let installed = false
+  let templateDepth = 0
   for (let match; (match = tags.exec(html));) {
     if (match[0] === '<!--') {
       const close = html.indexOf('-->', tags.lastIndex)
@@ -67,16 +74,21 @@ function insert(html, snippet, expected) {
       continue
     }
     const name = match[2].toLowerCase()
-    if (name === 'body' && !match[1]) {
+    if (name === 'template') {
+      if (match[1] && !templateDepth) throw invalid
+      templateDepth += match[1] ? -1 : 1
+      continue
+    }
+    if (!templateDepth && name === 'body' && !match[1]) {
       if (start !== undefined) throw invalid
       start = tags.lastIndex
-    } else if (name === 'body') {
+    } else if (!templateDepth && name === 'body') {
       if (start === undefined || end !== undefined) throw invalid
       end = match.index
     }
     if (match[1] || !['script', 'style', 'textarea', 'title', 'iframe', 'noscript', 'xmp'].includes(name))
       continue
-    if (name === 'script' && hasWidget(match[0], expected)) {
+    if (!templateDepth && name === 'script' && hasWidget(match[0], expected)) {
       if (!expected) return null
       installed = true
     }
@@ -85,6 +97,7 @@ function insert(html, snippet, expected) {
     if (!close.test(html)) throw invalid
     tags.lastIndex = close.lastIndex
   }
+  if (templateDepth) throw invalid
   if (installed) return null
   if (end === undefined) throw invalid
   const body = html.slice(start, end)
@@ -104,6 +117,7 @@ function install() {
       position: { type: 'string' },
       'dry-run': { type: 'boolean' },
       'require-service': { type: 'boolean' },
+      'check-installed': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
@@ -119,8 +133,13 @@ function install() {
   if (!stat.isFile() || stat.nlink !== 1) throw new Error('请直接指定普通 HTML 文件，不能使用链接。')
   const source = readFileSync(file)
   if (!isUtf8(source) || source.includes(0)) throw new Error('只支持 UTF-8 HTML 文件。')
-  const updated = insert(source.toString(), snippet, values['require-service'] ? base : null)
+  const checkOnly = values['check-installed']
+  const updated = insert(source.toString(), snippet, values['require-service'] || checkOnly ? base : null)
   if (updated === null) return console.log('已存在 pixotap.js，保留原配置，未修改文件。', file)
+  if (checkOnly)
+    throw new Error(
+      'Feedback widget is missing. Switch to the connected branch or explicitly run install-widget.mjs for this entry. No files changed.',
+    )
   if (values['dry-run']) console.log('预览，未修改文件。', file)
   else {
     accessSync(file, constants.W_OK)

@@ -8,7 +8,7 @@ Perform the integration and checks in the user's project. Reply in their languag
 
 1. **Get the kit.** Use an existing v0.4.0 checkout or [download the release ZIP](https://github.com/jiaqihu670-max/pixotap-feedback/releases/download/v0.4.0/PixoTap-Feedback-0.4.0.zip) to a persistent private location outside the app repository and any web root. Verify the source, version in `package.json` and scripts. Check for an [existing connection](RUNNER.md#setup-from-the-ai-prompt) before installing. The public site only distributes the guide and code.
 2. **Choose the environment.** For users on other devices, use an authorized HTTPS host as described below. If unavailable, complete local integration and state exactly what is still needed for remote users. Never ship a loopback address or expose the local demo. A working local setup requires Node.js 24+, Git, a signed-in Codex CLI or a configured noninteractive coding agent, clean tracked UI files and a meaningful test command that works in a fresh clone.
-3. **Connect a local project.** From the kit directory, adapt this example to the actual Git root, tracked entry, allowed files and tests. The launcher creates a dedicated worktree and starts the local service and worker. The worker tests approved fixes and creates local branches.
+3. **Connect a local project.** From the kit directory, adapt this example to the actual Git root, tracked entry, allowed files and tests. The launcher creates a dedicated worktree and starts the local service and worker. The worker tests approved fixes and creates local branches. On restart, the launcher checks the current widget without reinstalling it. If you switched branches or replaced the local script with a production endpoint, return to the integrated checkout before restarting. Never overwrite a production endpoint.
 
 ~~~sh
 node connect.mjs --repo "/path/to/app" --entry index.html --files '["index.html","src/style.css"]' --test '["node","--test"]'
@@ -46,7 +46,7 @@ node connect.mjs --repo "/path/to/app" --entry index.html --files '["index.html"
 ## 本机接入
 
 1. 找到目标应用的 Git 根、页面、UI 源文件和真实测试命令。需要 Node.js 24+、Git、有项目权限且可从标准输入运行的编程助手。默认用已登录的 Codex CLI。可用其他已配置的非交互式编程助手，需支持在当前临时副本内修改文件、从 stdin 收取完整任务、以退出码报告结果。不要猜造 CLI 参数。若工作区有未提交改动，保护它们，核对用于修复的 Git 基线。
-2. 在工具包目录运行下方命令。替换示例路径、允许修改的 UI 文件和项目测试。命令会为该项目选择空闲端口、建立独立 Git 工作树、启动只接受人工审批的反馈工作台和常驻运行器。默认只生成本地分支。启动器会保存状态，重复运行不会重复添加图标。检查运行结果，勿改动其他项目正在使用的服务。
+2. 在工具包目录运行下方命令。替换示例路径、允许修改的 UI 文件和项目测试。命令会为该项目选择空闲端口、建立独立 Git 工作树、启动只接受人工审批的反馈工作台和常驻运行器。默认只生成本地分支。只有首次使用 --entry 时才会写入入口。检查、重启和 --open 只核对脚本。若已切到没有该脚本的分支，或已换成正式收件地址，先回到原接入副本。不要把本机脚本写入生产入口。检查运行结果，勿改动其他项目正在使用的服务。
 
 ~~~sh
 node connect.mjs --repo "/path/to/app" --entry index.html --files '["index.html","src/style.css"]' --test '["node","--test"]'

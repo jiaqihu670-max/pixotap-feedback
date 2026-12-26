@@ -64,7 +64,7 @@ The runner passes a minimal set of operating system environment variables. You c
 ## Recovery
 
 - The dashboard records execution state and the resulting branch or commit. Failures do not advance the base branch. Check the worker logs for the cause.
-- If a worker disconnects after claiming a task, it remains marked as running. Stop the old worker and inspect local Git history for the batch ID before choosing **重新排队**. Lost completion acknowledgments can occur after a successful local change.
+- The worker retries the same completion report up to twice on transient network errors. It never automatically reruns the change. If a worker disconnects before reporting completion, the task can remain marked as running. Stop the old worker and inspect local Git history for the batch ID before choosing **重新排队**. Lost completion acknowledgments can occur after a successful local change.
 - Disabling automatic batching returns queued, unbatched reports to author review. Already authorized jobs remain available. Stop the runner to pause execution.
 - To undo a landed change, inspect the recorded commit and revert it with your usual Git review and test process.
 

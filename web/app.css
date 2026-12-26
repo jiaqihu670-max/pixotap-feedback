@@ -871,6 +871,7 @@ textarea {
   padding: 38px 42px;
 }
 .guide h2 {
+  overflow-wrap: anywhere;
   gap: 12px;
 }
 .guide b {
@@ -887,7 +888,10 @@ textarea {
   margin: 13px 0;
 }
 .guide .link {
-  width: max-content;
+  width: fit-content;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .guide p a {
   color: var(--ink);

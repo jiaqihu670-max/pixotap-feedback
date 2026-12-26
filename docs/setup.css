@@ -70,6 +70,11 @@ svg:not([fill], .cover) {
   stroke-linejoin: round;
   stroke-width: 1.8;
 }
+/* Hash navigation switches pages. Keep the header and language control in view. */
+#install,
+#overview {
+  scroll-margin-block-start: 14rem;
+}
 header {
   border-bottom: 1px solid var(--line);
 }
@@ -802,6 +807,9 @@ noscript a {
   }
   .summary {
     font-size: 13px;
+  }
+  .review {
+    top: 54%;
   }
   .review p {
     font-size: 14px;
